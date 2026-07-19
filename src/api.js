@@ -268,10 +268,14 @@ function optimisticUpdateCache(method, url, payload) {
                   finalValue = value === undefined || value === null ? 1 : Number(value);
                 }
                 
+                const vt = h.valueTarget;
+                // Mirror backend logic: partial if value < target (but 0/0 edge case = completed)
+                const cacheStatus = (vt !== null && vt !== undefined && !(vt === 0 && finalValue === 0) && finalValue < vt)
+                  ? 'partial' : 'completed';
                 if (completionIndex > -1) {
-                  completions = completions.map((c, idx) => idx === completionIndex ? { ...c, value: finalValue, status: 'completed' } : c);
+                  completions = completions.map((c, idx) => idx === completionIndex ? { ...c, value: finalValue, status: cacheStatus } : c);
                 } else {
-                  completions = [...completions, { date, value: finalValue, status: 'completed' }];
+                  completions = [...completions, { date, value: finalValue, status: cacheStatus }];
                 }
               }
               return { ...h, completions };
