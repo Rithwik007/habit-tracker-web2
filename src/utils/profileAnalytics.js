@@ -88,7 +88,10 @@ export function getCompletionsForWeek(habit, completions, targetDateStr) {
     const startStr = mondayStr;
     const endStr = [sundayDate.getFullYear(), String(sundayDate.getMonth() + 1).padStart(2, '0'), String(sundayDate.getDate()).padStart(2, '0')].join('-');
     
-    return (completions || []).filter(c => c.date >= startStr && c.date <= endStr).length;
+    return (completions || []).filter(c =>
+        c.date >= startStr && c.date <= endStr &&
+        (c.status === 'completed' || c.status === 'partial' || !c.status)
+    ).length;
 }
 
 export function isHabitDueOnDate(habit, dateStr, completions) {
