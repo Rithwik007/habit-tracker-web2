@@ -1,68 +1,53 @@
 import jwt from 'jsonwebtoken';
 import jwksClient from 'jwks-rsa';
+import { config } from '../config.js';
 
 const client = jwksClient({
   jwksUri: 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 });
 
 function getKey(header, callback) {
-  client.getSigningKey(header.kid, function(err, key) {
-    if (err) {
-      callback(err);
-    } else {
-      const signingKey = key.getPublicKey();
-      callback(null, signingKey);
-    }
+  client.getSigningKey(header.kid, (err, key) => (err ? callback(err) : callback(null, key.getPublicKey())));
+}
+
+/** Checks a Firebase ID token's signature, audience, issuer and expiry. */
+export function verifyFirebaseToken(token) {
+  return new Promise((resolve, reject) => {
+    jwt.verify(token, getKey, {
+      audience: config.firebaseProjectId,
+      issuer: `https://securetoken.google.com/${config.firebaseProjectId}`,
+      algorithms: ['RS256']
+    }, (err, decoded) => (err ? reject(err) : resolve(decoded)));
   });
 }
 
-// Middleware to verify Firebase JWT tokens
-export const verifyToken = (req, res, next) => {
-  if (req.method === 'OPTIONS') {
-    return next();
+/**
+ * Sets req.user from the signed token. This is the ONLY source of identity:
+ * handlers must use req.user.uid and never a user id sent by the client.
+ */
+export const authenticate = (verify = verifyFirebaseToken) => async (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return res.status(401).json({ message: 'Please sign in' });
+  let claims;
+  try {
+    claims = await verify(token);
+  } catch {
+    return res.status(401).json({ message: 'Your session has expired. Please sign in again.' });
   }
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Authorization header is missing or invalid' });
+  if (claims.email_verified !== true) {
+    return res.status(403).json({ message: 'Please verify your email address first' });
   }
-
-  const token = authHeader.split(' ')[1];
-  const projectId = 'habit-tracker-7c785'; // Firebase Project ID
-
-  jwt.verify(token, getKey, {
-    audience: projectId,
-    issuer: `https://securetoken.google.com/${projectId}`,
-    algorithms: ['RS256']
-  }, (err, decoded) => {
-    if (err) {
-      console.error('[AuthMiddleware] Token verification failed:', err.message);
-      return res.status(403).json({ message: 'Forbidden: Invalid token' });
-    }
-    
-    // Save decoded token payload to req.user (contains uid)
-    req.user = {
-      ...decoded,
-      uid: decoded.user_id || decoded.sub
-    };
-    next();
-  });
+  req.user = { uid: claims.user_id || claims.sub, email: claims.email };
+  next();
 };
 
-// Middleware to verify that the logged-in user matches the resource owner
-export const verifyUser = (req, res, next) => {
-  verifyToken(req, res, () => {
-    const tokenUid = req.user?.uid;
-    const targetUserId = 
-      req.params?.userId || 
-      req.params?.firebaseId || 
-      req.body?.userId || 
-      req.query?.userId || 
-      req.body?.firebaseId || 
-      req.query?.firebaseId;
-    
-    if (targetUserId && tokenUid !== targetUserId) {
-      return res.status(403).json({ message: 'Forbidden: User identity mismatch' });
-    }
-    next();
-  });
-};
+/**
+ * router.param() guard for routes with a user id in the path. It has to be a
+ * param callback: app.use() middleware runs before the route is matched, when
+ * req.params is still empty.
+ */
+export const requireOwnId = (req, res, next, id) =>
+  id === req.user.uid ? next() : res.status(403).json({ message: 'Forbidden' });
+
+export const requireAdmin = (req, res, next) =>
+  req.user.email === config.adminEmail ? next() : res.status(403).json({ message: 'Forbidden' });

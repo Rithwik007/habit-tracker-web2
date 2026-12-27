@@ -1,19 +1,18 @@
 import mongoose from 'mongoose';
 
 const HabitProfileSchema = new mongoose.Schema({
-  userId: { type: String, required: true },         // Firebase UID
-  name: { type: String, required: true },           // "Home", "Trip", "Default"
-  isDefault: { type: Boolean, default: false },     // true for exactly one per user
-  startDate: { type: String, default: null },       // YYYY-MM-DD, optional
-  endDate: { type: String, default: null },         // YYYY-MM-DD, optional
+  userId: { type: String, required: true },
+  name: { type: String, required: true },
+  isDefault: { type: Boolean, default: false },
+  startDate: { type: String, default: null }, // YYYY-MM-DD, optional
+  endDate: { type: String, default: null },
   autoRevertToDefault: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now }
-});
+}, { autoIndex: false });
 
-// Indexes for fast cron lookups
-HabitProfileSchema.index({ userId: 1 });                          // list profiles per user
-HabitProfileSchema.index({ userId: 1, startDate: 1 });            // auto-switch: find scheduled profile for today
-HabitProfileSchema.index({ userId: 1, endDate: 1 });              // expiry-revert: find profiles whose endDate has passed
-HabitProfileSchema.index({ isDefault: 1, userId: 1 });            // fast default-profile lookup
+HabitProfileSchema.index({ userId: 1, isDefault: 1 }, { unique: true, partialFilterExpression: { isDefault: true }, name: 'one_default_per_user' });
+HabitProfileSchema.index({ userId: 1, startDate: 1 });
+HabitProfileSchema.index({ startDate: 1 });
+HabitProfileSchema.index({ endDate: 1 });
 
-export default mongoose.model('HabitProfile', HabitProfileSchema);
+export default mongoose.models.HabitProfile || mongoose.model('HabitProfile', HabitProfileSchema);
