@@ -2,7 +2,17 @@
 
 This file tracks the latest features and improvements added to the Habit Mastery platform.
 
-## Latest Updates (June 22, 2026)
+## Version 2 (December 26, 2026)
+
+- **Security:** the API now takes identity only from the signed token. Before, any signed-in user could read or change another account.
+- **Offline:** changes wait in an outbox until the server confirms them. Before, a failed sync could discard them.
+- **Streaks:** correct in every timezone, unaffected by schedule edits, and counting backfilled days. Partly done days no longer add to a streak.
+- **One definition of completion** on every page, respecting schedules.
+- **Rewards:** streak freezes, milestones, perfect days, a week strip, and one-tap catch-up for yesterday.
+- **New:** archive, reorder, undo, insights, amounts with quick-add, several devices for reminders, keyboard shortcuts.
+- **Removed:** weather, points, slogans, mood, one-off goals, and the separate water reminder (use a habit with an amount and a repeating reminder). Saved data is kept in the database.
+
+## June 22, 2026
 
 ### 📅 Flexible Habit Frequency Scheduling
 - **Custom Schedules**: Habits can now be scheduled for specific days of the week (e.g., Mon/Wed/Fri), a specific number of times per week (e.g., 3x a week), or every N days (e.g., every 2 days).

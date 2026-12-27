@@ -1,59 +1,40 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { CircleAlert, CircleCheck } from 'lucide-react';
 
-const ToastContext = createContext();
+const ToastContext = createContext(null);
 
 export function ToastProvider({ children }) {
-    const [toasts, setToasts] = useState([]);
+  const [toasts, setToasts] = useState([]);
+  const nextId = useRef(0);
+  const dismiss = useCallback((id) => setToasts(list => list.filter(t => t.id !== id)), []);
 
-    const addToast = useCallback((message, type = 'success') => {
-        const id = Date.now();
-        setToasts(prev => [...prev, { id, message, type }]);
-        setTimeout(() => {
-            setToasts(prev => prev.filter(t => t.id !== id));
-        }, 3000);
-    }, []);
+  /** action: { label, run } adds a button, such as Undo */
+  const addToast = useCallback((message, type = 'success', action = null) => {
+    const id = ++nextId.current;
+    setToasts(list => [...list.filter(t => t.message !== message).slice(-2), { id, message, type, action }]);
+    setTimeout(() => dismiss(id), action || type === 'error' ? 6000 : 3000);
+  }, [dismiss]);
 
-    useEffect(() => {
-        const handleSyncError = (e) => {
-            const errorMsg = e.detail?.message || 'Some offline updates failed to sync.';
-            addToast(errorMsg, 'error');
-        };
-        const handleSyncSuccess = () => {
-            addToast('Offline changes successfully synchronized!');
-        };
-        
-        window.addEventListener('offline-sync-error', handleSyncError);
-        window.addEventListener('offline-sync-completed', handleSyncSuccess);
-        
-        return () => {
-            window.removeEventListener('offline-sync-error', handleSyncError);
-            window.removeEventListener('offline-sync-completed', handleSyncSuccess);
-        };
-    }, [addToast]);
+  useEffect(() => {
+    const onFailed = (e) => addToast(e.detail.message, 'error');
+    window.addEventListener('hm:sync-failed', onFailed);
+    return () => window.removeEventListener('hm:sync-failed', onFailed);
+  }, [addToast]);
 
-    return (
-        <ToastContext.Provider value={{ addToast }}>
-            {children}
-            <div className="toast-container">
-                <AnimatePresence>
-                    {toasts.map(toast => (
-                        <motion.div
-                            key={toast.id}
-                            initial={{ opacity: 0, x: 50, scale: 0.9 }}
-                            animate={{ opacity: 1, x: 0, scale: 1 }}
-                            exit={{ opacity: 0, x: 50, scale: 0.9 }}
-                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                            className={`toast toast-${toast.type}`}
-                        >
-                            {toast.type === 'success' ? '✅' : '⚠️'}
-                            <span>{toast.message}</span>
-                        </motion.div>
-                    ))}
-                </AnimatePresence>
-            </div>
-        </ToastContext.Provider>
-    );
+  return (
+    <ToastContext.Provider value={{ addToast }}>
+      {children}
+      <div className="toast-container" role="status" aria-live="polite">
+        {toasts.map(t => (
+          <div key={t.id} className={`toast toast-${t.type}`}>
+            {t.type === 'error' ? <CircleAlert size={18} /> : <CircleCheck size={18} />}
+            <span>{t.message}</span>
+            {t.action && <button type="button" className="toast-action" onClick={() => { t.action.run(); dismiss(t.id); }}>{t.action.label}</button>}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
 }
 
 export const useToast = () => useContext(ToastContext);
