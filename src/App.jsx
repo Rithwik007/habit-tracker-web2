@@ -13,6 +13,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const SetupPage = lazy(() => import('./pages/SetupPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+const CoachPage = lazy(() => import('./pages/CoachPage'));
 const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
 
 const signedIn = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/progress" element={signedIn(<ProgressPage />)} />
             <Route path="/notes" element={signedIn(<NotesPage />)} />
             <Route path="/manage" element={signedIn(<ManageHabitsPage />)} />
+            <Route path="/coach" element={signedIn(<CoachPage />)} />
             <Route path="/profiles" element={signedIn(<ProfilesPage />)} />
             <Route path="/admin" element={signedIn(<AdminPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />

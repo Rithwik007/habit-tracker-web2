@@ -16,7 +16,9 @@ React 19 + Vite on the front, Express 5 + MongoDB behind it, Firebase for sign-i
 - **Insights:** finds bad weekdays and habits that slip together, and stays quiet when the evidence is weak
 - **Reminders:** push notifications in your own timezone, only while a habit is still open
 - **Profiles:** separate sets of habits for phases such as holidays or exams, with optional dates
-- **Archive, reorder, undo and daily notes**
+- **AI coach (optional):** bring your own key from Anthropic, OpenAI, Google Gemini or OpenRouter. It plans habits, trims a long list, makes failing habits easier, reviews your week, and logs or changes things when you ask
+- **Fresh start:** after a week away, keep a few habits and pause the rest
+- **Pause, reorder, undo and daily notes**
 
 Keyboard on the Today page: `1` to `9` check off a habit, `Z` undoes.
 
@@ -42,7 +44,7 @@ npm run dev             # website on :5173, in a second terminal
 
 ```
 shared/    Schedules, streaks, scores, rewards, insights. Pure functions used by both sides
-server/    app.js builds the API; services/ holds writes; jobs/ sends reminders
+server/    app.js builds the API; services/ holds writes; jobs/ sends reminders; ai/ is the coach
 src/       The website. api.js holds the offline outbox
 tests/     Logic, API, reminder job, data migration and outbox
 ```
@@ -59,6 +61,16 @@ tests/     Logic, API, reminder job, data migration and outbox
 
 **Reminders are claimed before they are sent**, with a conditional update, so overlapping runs or two servers cannot both send one. A failed delivery releases the claim.
 
+### The AI coach
+
+Without a key the app works in full; nothing is sent anywhere.
+
+- **Keys** are encrypted at rest (AES-256-GCM, bound to the user), never returned to the browser and never logged. Disconnecting deletes them.
+- **Planner, simplify, rescue and weekly review** are single model calls that only propose. Their answers are validated by the same rules as the app's own forms, with one retry. Every number in a review must exist in the data, or a plain review written by code is used.
+- **The assistant** is one tool-using agent, capped at six steps. Its permissions live in code, not in the prompt (`mayRun` in `server/ai/assistant.js`): small, undoable actions run at once and come back with an Undo; schedule and target changes, bulk pauses and old check-ins wait for approval. There is no delete tool.
+- **Cost control:** a daily request limit the user sets, one job at a time, and no weekly review for an empty week.
+- Habit names, schedules, check-in history and chat text are sent to the chosen provider. Notes, names and emails are not.
+
 ### Streak rules
 
 | Day | Effect |
@@ -66,6 +78,7 @@ tests/     Logic, API, reminder job, data migration and outbox
 | Done | Adds one |
 | Skipped | Nothing |
 | Partly done (below target) | Nothing: does not add, does not break |
+| Paused | Nothing: a pause never breaks a streak |
 | Missed | Uses a freeze if there is one, otherwise back to zero |
 | Today, not done yet | Nothing until the day is over |
 

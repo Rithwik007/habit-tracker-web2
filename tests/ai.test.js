@@ -74,6 +74,7 @@ const get = async (id) => Habit().findById(id).lean();
 
 beforeAll(async () => {
   config.aiEncryptionKey = crypto.randomBytes(32).toString('base64');
+  config.vapidPrivateKey = '';
   server = http.createServer((q, s) => {
     let raw = '';
     q.on('data', d => { raw += d; }).on('end', () => {
@@ -108,6 +109,17 @@ describe('keys', () => {
     for (const res of [await as('amy').get('/ai'), await as('amy').patch('/ai', { dailyLimit: 9 })]) expect(res.text).not.toMatch(/SECRET|sealed/);
     expect((await as('bob').get('/ai')).body.connected).toBe(null);
   });
+  it('can be protected by the push key alone, and stay readable when a dedicated key is added', () => {
+    const own = config.aiEncryptionKey;
+    config.aiEncryptionKey = '';
+    config.vapidPrivateKey = 'v'.repeat(43);
+    const sealed = seal(KEY, 'amy');
+    config.aiEncryptionKey = own;
+    expect(open(sealed, 'amy')).toBe(KEY);
+    config.vapidPrivateKey = '';
+    expect(() => open(sealed, 'amy')).toThrow();
+    expect(open(seal(KEY, 'amy'), 'amy')).toBe(KEY);
+  });
   it('are not saved when wrong, without consent, or when the model fails', async () => {
     const bad = await as('amy').post('/ai/models', { provider: 'openai', key: 'sk-wrong-key-000' }).expect(422);
     expect(bad.body.code).toBe('key');
@@ -133,6 +145,13 @@ describe('keys', () => {
     await connectAi();
     await as('amy').del('/users/amy').expect(200);
     expect(await mongoose.model('AiSettings').countDocuments()).toBe(0);
+  });
+  it("always uses the person's own key, never one from the server's environment", async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'server-key');
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'server-token');
+    vi.stubEnv('OPENAI_API_KEY', 'server-key');
+    for (const provider of ['anthropic', 'openai']) await as('amy').post('/ai/models', { provider, key: KEY }).expect(200); // the stand-in refuses any other key
+    vi.unstubAllEnvs();
   });
   it('lists chat models only, newest first', async () => {
     expect((await as('amy').post('/ai/models', { provider: 'openrouter', key: KEY }).expect(200)).body).toEqual({ models: [{ id: 'chat-new', name: 'chat-new' }, { id: 'chat-old', name: 'chat-old' }], suggested: null });

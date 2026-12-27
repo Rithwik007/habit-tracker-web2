@@ -5,7 +5,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clamp = (v, min, max) => Math.max(min, Math.min(max, parseInt(v, 10) || min));
 
 /** Used for both adding and editing. */
-export default function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
+export default function HabitForm({ habit, isNew = !habit, submitLabel, onSubmit, onCancel }) {
   const [name, setName] = useState(habit?.name || '');
   const [rule, setRule] = useState(() => {
     const r = normalizeRule(habit?.frequency);
@@ -62,7 +62,7 @@ export default function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
           <label>Unit<input className="field" value={unit} maxLength={20} onChange={e => setUnit(e.target.value)} placeholder="ml" /></label>
         </div>
       )}
-      {habit && <p className="muted small">Schedule changes apply from today. Your past streak is kept.</p>}
+      {!isNew && <p className="muted small">Schedule changes apply from today. Your past streak is kept.</p>}
       <div className="row">
         <button type="submit" className="add-btn" disabled={!name.trim() || noDays}>{submitLabel}</button>
         {onCancel && <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>}

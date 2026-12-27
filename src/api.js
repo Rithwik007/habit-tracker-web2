@@ -15,6 +15,7 @@ import { auth } from './firebase';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const READ_TIMEOUT = 70_000; // a sleeping free-tier server can take a minute to wake
 const WRITE_TIMEOUT = 20_000;
+const AI_TIMEOUT = 180_000; // several model calls can happen in one request
 const MAX_SERVER_ERRORS = 8;
 
 const http = axios.create({ baseURL: API_URL });
@@ -215,7 +216,7 @@ if (typeof window !== 'undefined') {
 // --- Requests ---------------------------------------------------------------
 
 /** For actions that need an answer now and make no sense later (accounts, profiles). */
-const send = (method, url, data) => http({ method, url, data, timeout: READ_TIMEOUT });
+const send = (method, url, data, timeout = READ_TIMEOUT) => http({ method, url, data, timeout });
 
 async function get(url) {
   const user = uid;
@@ -240,7 +241,9 @@ export const urls = {
   habits: (u) => `/habits/all/${u}`,
   profiles: () => '/profiles',
   user: (u) => `/users/${u}`,
-  notes: (u) => `/notes/${u}`
+  notes: (u) => `/notes/${u}`,
+  ai: () => '/ai',
+  aiReviews: () => '/ai/reviews'
 };
 
 export const habitApi = {
@@ -274,6 +277,25 @@ export const profileApi = {
   delete: (id) => send('delete', `/profiles/${id}`),
   activate: (id) => send('post', `/profiles/${id}/activate`),
   seedHabits: (id, habits) => send('post', `/profiles/${id}/seed-habits`, { habits })
+};
+
+/** Unsent check-ins go first, so the AI sees what the user sees. */
+const ask = async (path, data) => {
+  await flush();
+  return send('post', `/ai/${path}`, data, AI_TIMEOUT);
+};
+export const aiApi = {
+  get: () => get(urls.ai()),
+  listModels: (provider, key) => send('post', '/ai/models', { provider, key }),
+  connect: (connection) => send('put', '/ai', { ...connection, consent: true }, AI_TIMEOUT),
+  update: (settings) => send('patch', '/ai', settings),
+  disconnect: () => send('delete', '/ai'),
+  plan: (goal) => ask('plan', { goal }),
+  simplify: () => ask('simplify'),
+  rescue: (habitId) => ask('rescue', { habitId }),
+  chat: (messages) => ask('chat', { messages }),
+  getReviews: () => get(urls.aiReviews()),
+  writeReview: () => ask('reviews')
 };
 
 export const adminApi = {

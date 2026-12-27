@@ -2,6 +2,11 @@
 
 This file tracks the latest features and improvements added to the Habit Mastery platform.
 
+## Version 2.1 (December 28, 2026)
+
+- **AI coach**, optional and on your own key: planner, simplify, rescue, weekly review and an assistant that can act with your permission.
+- **Fresh start** after a break, and pausing that never breaks a streak.
+
 ## Version 2 (December 26, 2026)
 
 - **Security:** the API now takes identity only from the signed token. Before, any signed-in user could read or change another account.

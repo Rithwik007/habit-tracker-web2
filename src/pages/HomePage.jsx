@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -7,6 +8,7 @@ import HabitRow from '../components/HabitRow';
 import Celebration from '../components/Celebration';
 import FreshStart from '../components/FreshStart';
 import WeekStrip from '../components/WeekStrip';
+import useAi from '../hooks/useAi';
 import { addDays, calculateStreak, indexCheckins, isDue, isExpected, perfectDays, prepare, scoreDay } from '../../shared/habitLogic';
 import { forgottenYesterday, headline, needsFreshStart, rewardFor } from '../../shared/rewards';
 
@@ -37,6 +39,7 @@ export default function HomePage() {
   const { user, profile } = useAuth();
   const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, setArchived, ctx, today } = useData();
   const { addToast } = useToast();
+  const { connected } = useAi();
   const lastChange = useRef(null);
   const [reward, setReward] = useState(null);
   const endReward = useCallback(() => setReward(null), []);
@@ -101,7 +104,7 @@ export default function HomePage() {
           <>
             <WeekStrip habits={habits} ctx={ctx} />
             <progress className="day-progress" max="1" value={score.rate} aria-label={`${score.completed} of ${score.total} done today`} />
-            <p className="day-summary" aria-live="polite">{message}{perfect > 1 && <span className="badge">{perfect} perfect days</span>}</p>
+            <p className="day-summary" aria-live="polite">{comingBack ? 'Good to see you again.' : message}{perfect > 1 && <span className="badge">{perfect} perfect days</span>}</p>
           </>
         )}
       </header>
@@ -121,6 +124,7 @@ export default function HomePage() {
         </ul>
       )}
 
+      {connected && <Link className="coach-link" to="/coach"><Sparkles size={18} aria-hidden="true" />Tell your coach what you did, or ask for a change</Link>}
       {forgotten.length > 0 && !habitsLoading && (
         <details className="card fold">
           <summary>Forgot to log yesterday?</summary>
