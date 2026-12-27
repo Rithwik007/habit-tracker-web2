@@ -1,4 +1,4 @@
-import { addDays, dayOfWeek, isExpected, prepare, profileOnDay } from './habitLogic.js';
+import { addDays, dayOfWeek, isExpected, isPaused, prepare, profileOnDay } from './habitLogic.js';
 
 /**
  * Patterns in the user's own history. It is easy to "find" patterns in noise,
@@ -16,7 +16,7 @@ function outcomes(habits, ctx, days) {
     const results = new Map();
     for (let day = start && start > from ? start : from; start && day < ctx.today; day = addDays(day, 1)) {
       const c = byDay.get(day);
-      if (c?.status === 'skipped' || !isExpected(habit, day, ctx.today, ctx.tz, byDay)) continue;
+      if (c?.status === 'skipped' || (!c && isPaused(habit, day)) || !isExpected(habit, day, ctx.today, ctx.tz, byDay)) continue;
       if (!c && ctx.profileHistory?.length && profileOnDay(day, ctx.profileHistory, ctx.profiles, ctx.today) !== String(habit.profileId)) continue;
       results.set(day, Boolean(c) && c.status !== 'partial');
     }

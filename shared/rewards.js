@@ -1,4 +1,4 @@
-import { addDays, calculateStreak, isExpected, isMilestone, perfectDays, prepare, scoreDay, statusForValue } from './habitLogic.js';
+import { addDays, calculateStreak, isExpected, isMilestone, localDay, perfectDays, prepare, scoreDay, statusForValue } from './habitLogic.js';
 
 const count = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -64,3 +64,18 @@ export function forgottenYesterday(habits, ctx) {
     .filter(({ habit, byDay, start }) => start && start <= yesterday && !byDay.has(yesterday) && isExpected(habit, yesterday, ctx.today, ctx.tz, byDay))
     .map(({ habit }) => habit);
 }
+
+/** Someone returning after a week or more with a long list needs a smaller start, not a wall of misses. */
+export function needsFreshStart(habits, ctx) {
+  if (habits.length < 4) return false;
+  const days = habits.flatMap(h => (h.completions || []).map(c => c.date));
+  const last = days.reduce((max, d) => (d > max ? d : max), '');
+  const oldest = habits.map(h => localDay(h.createdAt || Date.now(), ctx.tz)).sort()[0];
+  return (last || oldest) <= addDays(ctx.today, -7);
+}
+
+/** Best candidates to restart with: the ones done most before. */
+export const bestToRestart = (habits, n = 3) => [...habits]
+  .sort((a, b) => (b.completions?.length || 0) - (a.completions?.length || 0))
+  .slice(0, n)
+  .map(h => h._id);

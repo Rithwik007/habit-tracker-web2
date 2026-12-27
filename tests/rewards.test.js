@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, calculateStreak, prepare, scoreDay } from '../shared/habitLogic.js';
-import { forgottenYesterday, headline, rewardFor } from '../shared/rewards.js';
+import { bestToRestart, forgottenYesterday, headline, needsFreshStart, rewardFor } from '../shared/rewards.js';
 
 const ctx = { today: '2026-12-15', tz: 'UTC', profileHistory: [] };
 const habit = (id, days, o = {}) => ({
@@ -31,6 +31,14 @@ describe('rewards', () => {
     expect(say([habit('Gym', [9])])).toContain('Yesterday slipped');
     expect(say([habit('Gym', [0])])).toContain('All done');
     expect(say([habit('Gym', [0, 1]), habit('Read', [1]), habit('Walk', [1])])).toBe('2 to go.');
+  });
+  it('offers a fresh start only after a week away with a long list', () => {
+    const list = (days) => ['A', 'B', 'C', 'D'].map((n, i) => habit(n, i ? [] : days));
+    expect(needsFreshStart(list([7, 8]), ctx)).toBe(true);
+    expect(needsFreshStart(list([6]), ctx)).toBe(false);
+    expect(needsFreshStart(list([7]).slice(0, 3), ctx)).toBe(false);
+    expect(needsFreshStart(list([]).map(h => ({ ...h, createdAt: '2026-12-14T00:00:00Z' })), ctx)).toBe(false); // brand new
+    expect(bestToRestart([habit('few', [1]), habit('most', [1, 2, 3])], 1)).toEqual(['most']);
   });
   it('offers only what was really forgotten yesterday', () => {
     const skipped = habit('S', [], { completions: [{ date: '2026-12-14', status: 'skipped' }] });

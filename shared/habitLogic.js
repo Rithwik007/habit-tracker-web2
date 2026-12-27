@@ -182,6 +182,18 @@ export function isExpected(habit, day, today, tz, byDay = indexCheckins(habit)) 
   return emptyDaysAfter < shortfall;
 }
 
+/** Days on which the habit was paused never count against it. */
+export const isPaused = (habit, day) => (habit.pauses || []).some(p => p.from <= day && day <= p.to);
+
+/** Pause list after resuming today. The day it was paused still counts if something was logged. */
+export function endPause(habit, today, tz) {
+  const pauses = (habit.pauses || []).map(({ from, to }) => ({ from, to }));
+  if (!habit.archivedAt) return pauses;
+  const from = localDay(habit.archivedAt, tz);
+  const to = addDays(today, -1);
+  return from <= to ? [...pauses, { from, to }] : pauses;
+}
+
 // --- Profiles ---------------------------------------------------------------
 
 export function profileOnDay(day, profileHistory, profiles = [], today = day) {
@@ -209,7 +221,7 @@ const scheduledProfile = (day, profiles, today) => profiles
   .sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
 
 const isActive = (habit, day, ctx) =>
-  !ctx.profileHistory?.length || profileOnDay(day, ctx.profileHistory, ctx.profiles, ctx.today) === String(habit.profileId);
+  !isPaused(habit, day) && (!ctx.profileHistory?.length || profileOnDay(day, ctx.profileHistory, ctx.profiles, ctx.today) === String(habit.profileId));
 
 // --- Streaks ----------------------------------------------------------------
 
@@ -271,7 +283,7 @@ function walkDays(run, habit, byDay, start, ctx) {
     const c = byDay.get(day);
     if (c) {
       if (statusOf(c) === 'completed') run.done();
-    } else if (day !== ctx.today && isActive(habit, day, ctx)) {
+    } else if (day !== ctx.today && !(habit.archivedAt && day === end) && isActive(habit, day, ctx)) {
       run.missed(day);
     }
   }
@@ -332,6 +344,7 @@ export function scoreDay(prepared, day, ctx) {
     if (!start || day < start || (end && day > end)) continue;
     const c = byDay.get(day);
     if (c && statusOf(c) === 'skipped') continue;
+    if (!c && (isPaused(habit, day) || (end && day === end))) continue;
     if (!c && profileId !== undefined && String(habit.profileId) !== profileId) continue;
     if (!isExpected(habit, day, ctx.today, ctx.tz, byDay)) continue;
     total++;

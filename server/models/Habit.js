@@ -38,7 +38,8 @@ const HabitSchema = new mongoose.Schema({
   lastReminderSentAt: { type: String, default: '' }, // local day of the last reminder
   lastNaggedAt: { type: Date, default: null },
 
-  archivedAt: { type: Date, default: null },
+  archivedAt: { type: Date, default: null }, // paused since
+  pauses: [{ _id: false, from: String, to: String }], // finished pauses, inclusive days
   createdAt: { type: Date, default: Date.now }
 }, { autoIndex: false });
 

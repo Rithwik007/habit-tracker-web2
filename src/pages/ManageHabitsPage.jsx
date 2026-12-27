@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import HabitForm from '../components/HabitForm';
@@ -23,7 +23,7 @@ export default function ManageHabitsPage() {
     if (await updateHabit(id, fields)) addToast('Saved');
   };
   const archive = async (habit) => {
-    if (await setArchived(habit._id, true)) addToast(`Archived ${habit.name}`, 'success', { label: 'Undo', run: () => setArchived(habit._id, false) });
+    if (await setArchived(habit._id, true)) addToast(`Paused ${habit.name}`, 'success', { label: 'Undo', run: () => setArchived(habit._id, false) });
   };
   const remove = (habit) => {
     if (window.confirm(`Permanently delete “${habit.name}” and its ${habit.completions?.length || 0} check-ins? This cannot be undone.`)) deleteHabit(habit._id);
@@ -56,7 +56,7 @@ export default function ManageHabitsPage() {
                     <button type="button" className="icon-btn" aria-label={`Move ${habit.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={18} /></button>
                     <button type="button" className="icon-btn" aria-label={`Move ${habit.name} down`} disabled={i === habits.length - 1} onClick={() => move(i, 1)}><ArrowDown size={18} /></button>
                     <button type="button" className="icon-btn" aria-label={`Edit ${habit.name}`} onClick={() => setEditingId(habit._id)}><Pencil size={18} /></button>
-                    <button type="button" className="icon-btn" aria-label={`Archive ${habit.name}`} title="Archive (keeps history)" onClick={() => archive(habit)}><Archive size={18} /></button>
+                    <button type="button" className="icon-btn" aria-label={`Pause ${habit.name}`} title="Pause (keeps history)" onClick={() => archive(habit)}><Pause size={18} /></button>
                   </div>
                 </>
               )}
@@ -67,12 +67,12 @@ export default function ManageHabitsPage() {
 
       {archivedHabits.length > 0 && (
         <details className="card fold">
-          <summary>Archived<span className="badge">{archivedHabits.length}</span></summary>
+          <summary>Paused<span className="badge">{archivedHabits.length}</span></summary>
           <ul className="plain-list">
             {archivedHabits.map(habit => (
               <li key={habit._id} className="manage-row">
                 <span className="grow">{habit.name}</span>
-                <button type="button" className="icon-btn" aria-label={`Restore ${habit.name}`} title="Restore" onClick={() => setArchived(habit._id, false)}><ArchiveRestore size={18} /></button>
+                <button type="button" className="icon-btn" aria-label={`Resume ${habit.name}`} title="Resume" onClick={() => setArchived(habit._id, false)}><Play size={18} /></button>
                 <button type="button" className="icon-btn danger" aria-label={`Delete ${habit.name} permanently`} title="Delete permanently" onClick={() => remove(habit)}><Trash2 size={18} /></button>
               </li>
             ))}

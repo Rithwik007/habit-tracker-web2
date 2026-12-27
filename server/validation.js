@@ -29,15 +29,14 @@ const habitFields = {
   valueTarget: z.number().finite().min(0).max(1e9).nullable()
 };
 
-export const habitCreate = z.object({ _id: objectId.optional(), ...habitFields }).partial().required({ name: true });
-export const habitUpdate = z.object({
-  ...habitFields,
-  archived: z.boolean(),
+const reminderFields = {
   reminderEnabled: z.boolean(),
   reminderTime: time,
   reminderMessage: z.string().trim().max(200),
   naggingInterval: minutes.refine(n => n === 0 || n >= 5, 'must be at least 5 minutes')
-}).partial();
+};
+export const habitCreate = z.object({ _id: objectId.optional(), ...habitFields, ...reminderFields }).partial().required({ name: true });
+export const habitUpdate = z.object({ ...habitFields, ...reminderFields, archived: z.boolean() }).partial();
 export const habitOrder = z.object({ ids: z.array(objectId).min(1).max(500) });
 
 export const checkin = z.object({

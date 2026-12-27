@@ -89,6 +89,14 @@ describe('streaks', () => {
     const h = habit({ createdAt: '2026-12-01T06:00:00Z', frequency: { type: 'every_n_days', everyNDays: 3 }, completions: ['01', '04', '07', '10', '13'].map(d => ({ date: `2026-12-${d}` })) });
     expect(cur(h, ctx())).toBe(5);
   });
+  it('a pause does not break the streak or lower past scores', () => {
+    const paused = habit({ completions: run('2026-11-01', 20), archivedAt: '2026-11-21T06:00:00Z' });
+    expect(L.endPause(paused, '2026-12-10', TZ)).toEqual([{ from: '2026-11-21', to: '2026-12-09' }]);
+    const back = { ...paused, archivedAt: null, pauses: L.endPause(paused, '2026-12-10', TZ), completions: [...paused.completions, ...run('2026-12-10', 6)] };
+    expect(L.calculateStreak(back, ctx())).toMatchObject({ current: 26, frozen: [] });
+    expect(L.scoreDay(L.prepare([back], TZ), '2026-12-01', ctx())).toBe(null);
+    expect(L.endPause({ archivedAt: '2026-12-15T06:00:00Z' }, '2026-12-15', TZ)).toEqual([]); // paused and resumed the same day
+  });
   it('is fast for 15 habits over 3 years', () => {
     const start = L.addDays('2026-12-15', -1094);
     const hs = Array.from({ length: 15 }, () => habit({ createdAt: start + 'T06:00:00Z', completions: run(start, 1095) }));

@@ -4,7 +4,7 @@ import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import useToday from '../hooks/useMidnightRefresh';
 import useCachedData from '../hooks/useCachedData';
-import { changeRule, localDay, statusForValue } from '../../shared/habitLogic';
+import { changeRule, endPause, localDay, statusForValue } from '../../shared/habitLogic';
 
 const DataContext = createContext(null);
 const EMPTY = [];
@@ -86,7 +86,9 @@ function SignedInData({ uid, profile, children }) {
         })), () => habitApi.update(id, changes));
       },
       setArchived(id, archived) {
-        return apply(edit(id, h => ({ ...h, archivedAt: archived ? new Date().toISOString() : null })), () => habitApi.update(id, { archived }));
+        return apply(edit(id, h => ({
+          ...h, archivedAt: archived ? h.archivedAt || new Date().toISOString() : null, ...(archived ? {} : { pauses: endPause(h, today, deviceTimezone) })
+        })), () => habitApi.update(id, { archived }));
       },
       deleteHabit(id) {
         return apply(list => list.filter(h => h._id !== id), () => habitApi.delete(id));

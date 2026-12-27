@@ -5,9 +5,10 @@ import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import HabitRow from '../components/HabitRow';
 import Celebration from '../components/Celebration';
+import FreshStart from '../components/FreshStart';
 import WeekStrip from '../components/WeekStrip';
 import { addDays, calculateStreak, indexCheckins, isDue, isExpected, perfectDays, prepare, scoreDay } from '../../shared/habitLogic';
-import { forgottenYesterday, headline, rewardFor } from '../../shared/rewards';
+import { forgottenYesterday, headline, needsFreshStart, rewardFor } from '../../shared/rewards';
 
 function greeting() {
   const hour = new Date().getHours();
@@ -15,6 +16,9 @@ function greeting() {
   if (hour < 12) return 'Good morning';
   return hour < 18 ? 'Good afternoon' : 'Good evening';
 }
+
+const FRESH_KEY = 'hm:fresh-start-dismissed';
+const readFlag = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 
 const SHOWN_KEY = 'hm:rewards-shown';
 /** True the first time only, so re-ticking a box cannot replay a celebration. */
@@ -31,7 +35,7 @@ function firstTime(id) {
 
 export default function HomePage() {
   const { user, profile } = useAuth();
-  const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, ctx, today } = useData();
+  const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, setArchived, ctx, today } = useData();
   const { addToast } = useToast();
   const lastChange = useRef(null);
   const [reward, setReward] = useState(null);
@@ -47,7 +51,18 @@ export default function HomePage() {
     return { score: scoreDay(prepared, today, ctx), perfect: perfectDays(prepared, ctx) };
   }, [habits, today, ctx]);
   const message = useMemo(() => headline(rows, score, ctx), [rows, score, ctx]);
-  const forgotten = useMemo(() => forgottenYesterday(habits, ctx), [habits, ctx]);
+  const [declined, setDeclined] = useState(() => readFlag(FRESH_KEY));
+  const comingBack = useMemo(() => needsFreshStart(habits, ctx) && !(declined && declined > addDays(today, -7)), [habits, ctx, declined, today]);
+  const forgotten = useMemo(() => (comingBack ? [] : forgottenYesterday(habits, ctx)), [comingBack, habits, ctx]);
+
+  const startFresh = async (toPause) => {
+    const results = await Promise.all(toPause.map(h => setArchived(h._id, true)));
+    if (results.every(Boolean)) addToast(`Paused ${toPause.length} habits`, 'success', { label: 'Undo', run: () => toPause.forEach(h => setArchived(h._id, false)) });
+  };
+  const keepAll = () => {
+    try { localStorage.setItem(FRESH_KEY, today); } catch { /* asked again next visit */ }
+    setDeclined(today);
+  };
 
   const set = useCallback((habit, entry) => {
     const previous = indexCheckins(habit).get(today) || null;
@@ -91,6 +106,7 @@ export default function HomePage() {
         )}
       </header>
 
+      {comingBack && !habitsLoading && <FreshStart habits={habits} onApply={startFresh} onDismiss={keepAll} />}
       {habitsLoading ? (
         <ul className="plain-list" aria-label="Loading habits">{[1, 2, 3, 4].map(i => <li key={i} className="skeleton-row" />)}</ul>
       ) : habitsFailed ? (
