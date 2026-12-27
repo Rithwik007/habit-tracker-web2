@@ -1,102 +1,76 @@
-import { useState } from 'react';
-import useMidnightRefresh, { formatLocalDate } from '../hooks/useMidnightRefresh';
+import { useMemo, useState } from 'react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useData } from '../context/DataContext';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
+import { addDays, prepare, scoreDay } from '../../shared/habitLogic';
+import { findPatterns, weekdayRates } from '../../shared/insights';
+
+const RANGES = [[30, '30 days'], [90, '90 days'], [365, '1 year']];
+const WEEKDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+const label = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const percent = (x) => `${Math.round(x * 100)}%`;
 
 export default function AnalyticsPage() {
-    const { habits, habitsLoading } = useData();
-    const todayStr = useMidnightRefresh();
-    const currentDate = new Date(todayStr || new Date());
-    const currentYear = currentDate.getFullYear();
-    const currentMonth = currentDate.getMonth();
+  const { allHabits, habits, habitsLoading, ctx, today } = useData();
+  const [range, setRange] = useState(30);
 
-    const [selectedYear, setSelectedYear] = useState(currentYear);
-    const [selectedMonth, setSelectedMonth] = useState(currentMonth);
-    const [selectedDay, setSelectedDay] = useState(0);
+  const trend = useMemo(() => {
+    const prepared = prepare(allHabits, ctx.tz);
+    const days = Array.from({ length: range }, (_, i) => addDays(today, i - range)) // ends yesterday: today is not over
+      .map(day => ({ day, score: scoreDay(prepared, day, ctx) })).filter(d => d.score);
+    if (range <= 30) return days.map(d => ({ day: d.day, rate: d.score.rate }));
+    // Longer ranges: a 7-day average shows the direction without the noise
+    return days.map((d, i) => {
+      const window = days.slice(Math.max(0, i - 6), i + 1);
+      return { day: d.day, rate: window.reduce((sum, w) => sum + w.score.rate, 0) / window.length };
+    });
+  }, [allHabits, ctx, range, today]);
+  const weekdays = useMemo(() => weekdayRates(habits, ctx, 180), [habits, ctx]);
+  const patterns = useMemo(() => findPatterns(habits, ctx), [habits, ctx]);
 
-    const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
-    const months = [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December'
-    ];
+  if (habitsLoading) return <div className="page-loading" role="status">Loading…</div>;
+  const average = trend.length ? trend.reduce((sum, d) => sum + d.rate, 0) / trend.length : null;
 
-    if (habitsLoading) return <div className="loading-screen">📊 Calculating Analytics...</div>;
+  return (
+    <div className="page">
+      <h1 className="page-title">Insights</h1>
 
-    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+      <section className="card">
+        <h2>What your history shows</h2>
+        {patterns.length ? (
+          <ul className="insights">{patterns.map(p => <li key={p.text}>{p.text}</li>)}</ul>
+        ) : (
+          <p className="muted">No clear patterns yet. This looks for bad weekdays and habits that slip together, and only speaks up when the evidence is strong. That takes at least three weeks of check-ins.</p>
+        )}
+      </section>
 
-    // Build daily data from habits' completions
-    const dailyData = [];
-    for (let i = 1; i <= daysInMonth; i++) {
-        const d = new Date(selectedYear, selectedMonth, i);
-        if (selectedYear === currentYear && selectedMonth === currentMonth && d > currentDate) break;
-        const dateStr = formatLocalDate(d);
-        const completedCount = (Array.isArray(habits) ? habits : []).filter(h =>
-            (Array.isArray(h.completions) ? h.completions : []).some(c => c.date === dateStr && c.status !== 'skipped')
-        ).length;
-        const skippedCount = (Array.isArray(habits) ? habits : []).filter(h =>
-            (Array.isArray(h.completions) ? h.completions : []).some(c => c.date === dateStr && c.status === 'skipped')
-        ).length;
-        const effectiveTotal = habits.length - skippedCount;
-        const pct = effectiveTotal > 0 ? Math.round((completedCount / effectiveTotal) * 100) : 0;
-        dailyData.push({
-            name: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-            points: completedCount * 10,
-            pct
-        });
-    }
-
-    return (
-        <div className="fade-in">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h1 className="page-title">📈 Analytics Overview</h1>
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '32px' }}>
-                    <select className="manage-input" value={selectedDay} onChange={e => setSelectedDay(Number(e.target.value))} style={{ padding: '8px 12px', minWidth: '70px' }}>
-                        <option value={0}>Month</option>
-                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => (
-                            <option key={d} value={d}>{d}</option>
-                        ))}
-                    </select>
-                    <select className="manage-input" value={selectedMonth} onChange={e => setSelectedMonth(Number(e.target.value))} style={{ padding: '8px 12px', minWidth: '120px' }}>
-                        {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
-                    </select>
-                    <select className="manage-input" value={selectedYear} onChange={e => setSelectedYear(Number(e.target.value))} style={{ padding: '8px 12px', minWidth: '100px' }}>
-                        {years.map(y => <option key={y} value={y}>{y}</option>)}
-                    </select>
-                </div>
-            </div>
-
-            <div className="charts-grid" style={{ gridTemplateColumns: '1fr' }}>
-                <div className="card" style={{ gridColumn: '1 / -1' }}>
-                    <div className="card-header">
-                        <span className="card-title">Daily Performance Trend ({months[selectedMonth]} {selectedYear})</span>
-                    </div>
-                    <div className="scrollable-chart-wrapper">
-                        <div style={{ width: '100%', minWidth: '800px', height: 400, marginTop: '20px' }}>
-                            <ResponsiveContainer>
-                                <LineChart data={dailyData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                                    <XAxis dataKey="name" fontSize={12} tickMargin={15} stroke="var(--text-dim)" />
-                                    <YAxis yAxisId="left" fontSize={12} stroke="var(--text-dim)" label={{ value: 'Points', angle: -90, position: 'insideLeft', fill: 'var(--text-dim)', fontSize: 12 }} />
-                                    <YAxis yAxisId="right" orientation="right" fontSize={12} stroke="var(--text-dim)" domain={[0, 100]} label={{ value: 'Completion %', angle: 90, position: 'insideRight', fill: 'var(--text-dim)', fontSize: 12 }} />
-                                    <Tooltip 
-                                        contentStyle={{ 
-                                            background: 'var(--bg-card)', 
-                                            border: '1px solid var(--border)', 
-                                            borderRadius: 'var(--radius)', 
-                                            fontSize: 14, 
-                                            boxShadow: 'var(--card-shadow)',
-                                            color: 'var(--text-main)'
-                                        }}
-                                        itemStyle={{ padding: '4px 0', color: 'var(--text-main)' }}
-                                    />
-                                    <Line yAxisId="left" name="Points Earned" type="monotone" dataKey="points" stroke="var(--primary)" strokeWidth={4} dot={{ fill: 'var(--primary)', r: 4, strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 8 }} />
-                                    <Line yAxisId="right" name="Completion %" type="monotone" dataKey="pct" stroke="var(--primary-light)" strokeWidth={3} strokeDasharray="5 5" dot={false} />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
-                </div>
-            </div>
+      <section className="card">
+        <div className="card-header">
+          <h2>Completion{average !== null && <span className="badge">{percent(average)} average</span>}</h2>
+          <div className="tabs">{RANGES.map(([n, text]) => <button key={n} type="button" aria-pressed={range === n} onClick={() => setRange(n)}>{text}</button>)}</div>
         </div>
-    );
+        {trend.length < 2 ? <p className="muted">Come back after a couple of days of check-ins.</p> : (
+          <div className="chart">
+            <ResponsiveContainer>
+              <LineChart data={trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="day" tickFormatter={label} minTickGap={28} stroke="var(--text-dim)" fontSize={12} />
+                <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={percent} stroke="var(--text-dim)" fontSize={12} />
+                <Tooltip formatter={v => [percent(v), range > 30 ? '7-day average' : 'Completed']} labelFormatter={label} contentStyle={{ background: 'var(--bg-2)', border: '1px solid var(--border)', borderRadius: 8 }} />
+                <Line type="monotone" dataKey="rate" stroke="var(--primary-light)" strokeWidth={2} dot={false} isAnimationActive={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>By day of the week</h2>
+        <ul className="weekday-bars">
+          {WEEKDAYS.map(([d, name]) => (
+            <li key={d}><span>{name}</span><progress max="1" value={weekdays[d].rate ?? 0} aria-label={name} /><span>{weekdays[d].rate === null ? 'No data' : percent(weekdays[d].rate)}</span></li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
 }

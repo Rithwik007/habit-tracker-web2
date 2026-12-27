@@ -1,32 +1,21 @@
 import express from 'express';
 import Mood from '../models/Mood.js';
+import { requireOwnId } from '../middleware/auth.js';
+import { retryOnDuplicate } from '../services/accounts.js';
+import * as schema from '../validation.js';
 
 const router = express.Router();
+router.param('userId', requireOwnId);
 
-// Get mood for a specific date
 router.get('/:userId/:date', async (req, res) => {
-  try {
-    const mood = await Mood.findOne({ userId: req.params.userId, date: req.params.date });
-    res.json(mood || { score: null });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+  res.json(await Mood.findOne({ userId: req.user.uid, date: req.params.date }).lean() || { score: null });
 });
 
-// Save mood
 router.post('/', async (req, res) => {
-  const { userId, date, score } = req.body;
-  if (!userId || !date || !score) return res.status(400).json({ message: 'userId, date, score required' });
-  try {
-    const mood = await Mood.findOneAndUpdate(
-      { userId, date },
-      { score, updatedAt: new Date() },
-      { new: true, upsert: true }
-    );
-    res.json(mood);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
+  const { date, score } = schema.moodSave.parse(req.body);
+  res.json(await retryOnDuplicate(() => Mood.findOneAndUpdate(
+    { userId: req.user.uid, date }, { $set: { score, updatedAt: new Date() } }, { returnDocument: 'after', upsert: true }
+  )));
 });
 
 export default router;

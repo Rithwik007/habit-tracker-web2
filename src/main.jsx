@@ -12,10 +12,10 @@ import { NotificationProvider } from './context/NotificationContext.jsx'
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false };
   }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
@@ -23,12 +23,10 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: '2rem', color: '#ef4444', backgroundColor: '#0d0f1a', minHeight: '100vh' }}>
-          <h2>❌ Application Error</h2>
-          <pre style={{ whiteSpace: 'pre-wrap', color: 'white', marginTop: '1rem' }}>
-            {this.state.error?.toString()}
-          </pre>
-          <button onClick={() => window.location.reload()} style={{ marginTop: '1rem', padding: '0.5rem 1rem' }}>Reload App</button>
+        <div className="page-error" role="alert">
+          <h1>Something went wrong</h1>
+          <p>Your check-ins are safe. Reloading usually fixes this.</p>
+          <button type="button" className="add-btn" onClick={() => window.location.reload()}>Reload</button>
         </div>
       );
     }
@@ -57,7 +55,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 )
 
 // Register Service Worker
-if ('serviceWorker' in navigator) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(err => {
       console.warn('SW registration failed:', err);

@@ -1,73 +1,51 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { CalendarDays, ChartLine, CircleCheckBig, Layers, Menu, NotebookPen, Settings2, Shield, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ProfileModal from './ProfileModal';
 
-const links = [
-    { to: '/', icon: '✅', label: "Today's Habits" },
-    { to: '/monthly', icon: '📅', label: 'Monthly Tracker' },
-    { to: '/analytics', icon: '📊', label: 'Analytics' },
-    { to: '/progress', icon: '🏆', label: 'Progress' },
-    { to: '/notes', icon: '📝', label: 'Add Note' },
-    { to: '/manage', icon: '⚙️', label: 'Manage Habits' },
-    { to: '/profiles', icon: '🌍', label: 'Habit Profiles' },
-    { to: '/admin', icon: '🛡️', label: 'Admin' },
+// `main` links sit in the phone's bottom bar; the rest are under More
+const LINKS = [
+  { to: '/', icon: CircleCheckBig, label: 'Today', main: true },
+  { to: '/monthly', icon: CalendarDays, label: 'Calendar', main: true },
+  { to: '/progress', icon: Trophy, label: 'Progress', main: true },
+  { to: '/manage', icon: Settings2, label: 'Habits', main: true },
+  { to: '/analytics', icon: ChartLine, label: 'Insights' },
+  { to: '/notes', icon: NotebookPen, label: 'Notes' },
+  { to: '/profiles', icon: Layers, label: 'Profiles' },
+  { to: '/admin', icon: Shield, label: 'Admin', admin: true }
 ];
 
 export default function NavBar() {
-    const { user, profile, isAdmin } = useAuth();
-    const [expanded, setExpanded] = useState(false);
-    const [showProfile, setShowProfile] = useState(false);
+  const { user, profile, isAdmin } = useAuth();
+  const [showProfile, setShowProfile] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  if (!user) return null;
 
-    const displayName = profile?.display_name || user?.displayName || user?.email?.split('@')[0] || 'User';
-    const photoURL = profile?.photoURL || user?.photoURL || null;
-    const initial = (displayName || 'U')[0].toUpperCase();
+  const name = profile?.display_name || user.displayName || user.email?.split('@')[0] || 'You';
+  const photo = profile?.photoURL || user.photoURL;
 
-    return (
-        <>
-            <nav
-                className={`navbar ${expanded ? 'navbar-expanded' : 'navbar-collapsed'}`}
-                onMouseEnter={() => setExpanded(true)}
-                onMouseLeave={() => setExpanded(false)}
-            >
-                {/* Brand */}
-                <div className="nav-brand">
-                    <span className="nav-brand-icon">🏋️</span>
-                    <span className="nav-brand-text">Habit Mastery</span>
-                </div>
-
-                {/* Links */}
-                <div className="nav-links">
-                    {links.filter(link => link.to !== '/admin' || isAdmin).map(({ to, icon, label }) => (
-                        <NavLink
-                            key={to}
-                            to={to}
-                            end={to === '/'}
-                            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-                            title={label}
-                        >
-                            <span className="nav-icon">{icon}</span>
-                            <span className="nav-label">{label}</span>
-                        </NavLink>
-                    ))}
-                </div>
-
-                {/* Profile at Bottom */}
-                <div className="nav-profile" onClick={() => setShowProfile(true)}>
-                    <div className="nav-avatar">
-                        {photoURL
-                            ? <img src={photoURL} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
-                            : <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>{initial}</span>
-                        }
-                    </div>
-                    <div className="nav-profile-info">
-                        <span className="nav-profile-name">{displayName}</span>
-                        <span className="nav-profile-sub">View Profile</span>
-                    </div>
-                </div>
-            </nav>
-
-            {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
-        </>
-    );
+  return (
+    <>
+      <nav className="navbar" aria-label="Main">
+        <div className="nav-brand">Habit Mastery</div>
+        <div className={`nav-links${showMore ? ' show-more' : ''}`}>
+          {LINKS.filter(l => !l.admin || isAdmin).map(({ to, icon: Icon, label, main }) => (
+            <NavLink key={to} to={to} end={to === '/'} className={`nav-link${main ? '' : ' nav-extra'}`} onClick={() => setShowMore(false)}>
+              <Icon size={20} aria-hidden="true" /><span>{label}</span>
+            </NavLink>
+          ))}
+          <button type="button" className="nav-link nav-more" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+            <Menu size={20} aria-hidden="true" /><span>More</span>
+          </button>
+          <button type="button" className="nav-profile nav-extra" onClick={() => { setShowMore(false); setShowProfile(true); }}>
+            <span className="nav-avatar">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : name[0].toUpperCase()}</span>
+            <span className="nav-profile-name">{name}</span>
+          </button>
+        </div>
+      </nav>
+      {showMore && <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setShowMore(false)} />}
+      {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
+    </>
+  );
 }

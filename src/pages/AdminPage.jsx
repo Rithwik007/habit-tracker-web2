@@ -1,247 +1,79 @@
-import { useState, useEffect, useCallback } from 'react';
-import { adminApi } from '../api';
+import { useEffect, useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { adminApi, errorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { addDays, DEFAULT_TIMEZONE, localDay, prepare, scoreDay } from '../../shared/habitLogic';
 
-const formatLocalDate = (date) => {
-    const d = new Date(date);
-    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
-};
-
-const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
-function UserPerformanceChart({ habits, selectedMonth, selectedYear }) {
-    if (!habits || habits.length === 0) return <div style={{ color: 'var(--text-dim)', textAlign: 'center', padding: '20px' }}>No habits found for this user.</div>;
-
-    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-    const today = new Date();
-
-    const dailyData = [];
-    for (let i = 1; i <= daysInMonth; i++) {
-        const d = new Date(selectedYear, selectedMonth, i);
-        if (d > today) break;
-        const dateStr = formatLocalDate(d);
-        const completedCount = (Array.isArray(habits) ? habits : []).filter(h =>
-            (Array.isArray(h.completions) ? h.completions : []).some(c => c.date === dateStr && c.status !== 'skipped')
-        ).length;
-        const skippedCount = (Array.isArray(habits) ? habits : []).filter(h =>
-            (Array.isArray(h.completions) ? h.completions : []).some(c => c.date === dateStr && c.status === 'skipped')
-        ).length;
-        const effectiveTotal = habits.length - skippedCount;
-        const pct = effectiveTotal > 0 ? Math.round((completedCount / effectiveTotal) * 100) : 0;
-        dailyData.push({
-            name: `${i} ${months[selectedMonth]}`,
-            completed: completedCount,
-            pct
-        });
-    }
-
-    return (
-        <div style={{ width: '100%', height: 200, marginTop: '12px' }}>
-            <ResponsiveContainer>
-                <LineChart data={dailyData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="name" fontSize={9} tickMargin={8} stroke="var(--text-dim)" interval={4} />
-                    <YAxis domain={[0, 100]} fontSize={9} stroke="var(--text-dim)" tickFormatter={v => `${v}%`} />
-                    <Tooltip
-                        contentStyle={{ background: '#1e1b4b', border: '1px solid #312e81', borderRadius: 8, fontSize: 11 }}
-                        formatter={(v, n) => [n === 'pct' ? `${v}%` : v, n === 'pct' ? 'Performance' : 'Habits Done']}
-                    />
-                    <Line type="monotone" dataKey="pct" stroke="#6366f1" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="completed" stroke="#22d3ee" strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
-                </LineChart>
-            </ResponsiveContainer>
-        </div>
-    );
+/** Last 30 days of completion. Habit names are never sent to this page. */
+function Activity({ account, habits }) {
+  const bars = useMemo(() => {
+    const tz = account.timezone || DEFAULT_TIMEZONE;
+    const today = localDay(new Date(), tz);
+    const prepared = prepare(habits, tz);
+    return Array.from({ length: 30 }, (_, i) => addDays(today, i - 29))
+      .map(day => ({ day, rate: scoreDay(prepared, day, { today, tz, profileHistory: account.profileHistory })?.rate ?? 0 }));
+  }, [account, habits]);
+  if (habits.length === 0) return <p className="muted">No habits.</p>;
+  return <div className="spark" role="img" aria-label="Completion over the last 30 days">{bars.map(b => <span key={b.day} title={`${b.day}: ${Math.round(b.rate * 100)}%`} style={{ height: `${Math.max(3, b.rate * 100)}%` }} />)}</div>;
 }
 
 export default function AdminPage() {
-    const { user, isAdmin } = useAuth();
-    const { addToast } = useToast();
-    const [users, setUsers] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [expandedUser, setExpandedUser] = useState(null);
-    const [userHabits, setUserHabits] = useState({});
-    const [loadingHabits, setLoadingHabits] = useState(null);
-    const [deleting, setDeleting] = useState(null);
+  const { user, isAdmin } = useAuth();
+  const { addToast } = useToast();
+  const [accounts, setAccounts] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [habits, setHabits] = useState({});
 
-    const now = new Date();
-    const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
-    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  useEffect(() => {
+    if (!isAdmin) return;
+    adminApi.getAllUsers().then(({ data }) => setAccounts(data)).catch(err => {
+      addToast(errorMessage(err), 'error');
+      setAccounts([]);
+    });
+  }, [isAdmin, addToast]);
 
-    const fetchUsers = useCallback(async () => {
-        if (!isAdmin || !user?.uid) return;
-        setLoading(true);
-        try {
-            const { data } = await adminApi.getAllUsers(user.uid);
-            setUsers(data || []);
-        } catch (e) {
-            addToast('Failed to load users', 'error');
-        } finally {
-            setLoading(false);
-        }
-    }, [isAdmin, user?.uid, addToast]);
+  if (!isAdmin) return <div className="page"><h1 className="page-title">Not available</h1><p>This page is for administrators.</p></div>;
+  if (!accounts) return <div className="page-loading" role="status">Loading…</div>;
 
-    useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  const toggle = async (id) => {
+    setOpen(open === id ? null : id);
+    if (open === id || habits[id]) return;
+    try {
+      const { data } = await adminApi.getUserHabits(id);
+      setHabits(h => ({ ...h, [id]: data }));
+    } catch (err) {
+      addToast(errorMessage(err), 'error');
+    }
+  };
+  const remove = async (a) => {
+    if (!window.confirm(`Permanently delete all data for ${a.email}? Their login must be removed separately in the Firebase console.`)) return;
+    try {
+      await adminApi.deleteUser(a.firebaseId);
+      addToast('Data deleted');
+      setAccounts(list => list.filter(x => x.firebaseId !== a.firebaseId));
+    } catch (err) {
+      addToast(errorMessage(err), 'error');
+    }
+  };
 
-    const handleExpand = async (uid) => {
-        if (expandedUser === uid) { setExpandedUser(null); return; }
-        setExpandedUser(uid);
-        if (!userHabits[uid]) {
-            setLoadingHabits(uid);
-            try {
-                const { data } = await adminApi.getUserHabits(uid, user.uid);
-                setUserHabits(prev => ({ ...prev, [uid]: data || [] }));
-            } catch {
-                addToast('Failed to load habits for this user', 'error');
-            } finally {
-                setLoadingHabits(null);
-            }
-        }
-    };
-
-    const handleDeleteUser = async (uid, displayName) => {
-        if (uid === user.uid) { addToast('You cannot delete yourself', 'error'); return; }
-        if (!confirm(`Delete user "${displayName}" and all their data? This cannot be undone.`)) return;
-        setDeleting(uid);
-        try {
-            await adminApi.deleteUser(uid, user.uid);
-            addToast('User deleted successfully');
-            await fetchUsers();
-        } catch (e) {
-            addToast('Delete failed: ' + e.message, 'error');
-        } finally {
-            setDeleting(null);
-        }
-    };
-
-    if (!isAdmin) return (
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-            <div className="card" style={{ borderColor: 'var(--danger)' }}>
-                <h2 style={{ color: 'var(--danger)' }}>🛡️ Access Denied</h2>
-                <p style={{ marginTop: '12px', color: 'var(--text-dim)' }}>Only the system administrator can access this panel.</p>
-                <button className="add-btn" style={{ marginTop: '20px' }} onClick={() => window.location.href = '/'}>Return Home</button>
+  return (
+    <div className="page narrow">
+      <h1 className="page-title">Admin <span className="badge">{accounts.length} users</span></h1>
+      <ul className="plain-list">
+        {accounts.map(a => (
+          <li key={a._id} className="card">
+            <div className="manage-row">
+              <button type="button" className="account-btn grow" aria-expanded={open === a.firebaseId} onClick={() => toggle(a.firebaseId)}>
+                <strong>{a.display_name || 'No name'}{a.firebaseId === user.uid && ' (you)'}</strong>
+                <span className="muted small">{a.email} · joined {new Date(a.createdAt).toLocaleDateString()}</span>
+              </button>
+              {a.firebaseId !== user.uid && <button type="button" className="icon-btn danger" aria-label={`Delete ${a.email}`} onClick={() => remove(a)}><Trash2 size={18} /></button>}
             </div>
-        </div>
-    );
-
-    if (loading) return <div className="loading-screen">Loading users...</div>;
-
-    const yearOptions = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() - 2];
-
-    return (
-        <div className="fade-in">
-            <h1 className="page-title">🛡️ Admin Panel</h1>
-
-            <div className="card" style={{ marginBottom: '24px' }}>
-                <div className="card-header">
-                    <span className="card-title">Registered Users</span>
-                    <span className="badge badge-primary">{users.length} users</span>
-                </div>
-                <p style={{ color: 'var(--text-dim)', fontSize: '0.85rem', margin: '8px 0 16px' }}>
-                    Click any user to view their monthly performance trend.
-                </p>
-
-                {/* Month/Year Selector for charts */}
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-                    <select className="manage-input" value={selectedMonth} onChange={e => setSelectedMonth(Number(e.target.value))} style={{ padding: '6px 12px' }}>
-                        {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
-                    </select>
-                    <select className="manage-input" value={selectedYear} onChange={e => setSelectedYear(Number(e.target.value))} style={{ padding: '6px 12px' }}>
-                        {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
-                    </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {users.map(u => {
-                        const isExpanded = expandedUser === u.firebaseId;
-                        const isCurrentUser = u.firebaseId === user.uid;
-                        const habits = userHabits[u.firebaseId];
-
-                        return (
-                            <div key={u._id} style={{
-                                border: `1px solid ${isExpanded ? 'var(--primary)' : 'var(--border)'}`,
-                                borderRadius: 'var(--radius)',
-                                overflow: 'hidden',
-                                transition: 'border-color 0.2s'
-                            }}>
-                                {/* User Row */}
-                                <div
-                                    style={{
-                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                        padding: '16px 20px',
-                                        cursor: 'pointer',
-                                        background: isExpanded ? 'rgba(99,102,241,0.06)' : 'rgba(255,255,255,0.02)',
-                                        transition: 'background 0.2s'
-                                    }}
-                                    onClick={() => handleExpand(u.firebaseId)}
-                                >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                        {/* Avatar */}
-                                        <div style={{
-                                            width: '40px', height: '40px', borderRadius: '50%',
-                                            background: 'linear-gradient(135deg, var(--primary), var(--primary-light))',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            fontWeight: 700, fontSize: '1rem', color: 'white', overflow: 'hidden'
-                                        }}>
-                                            {u.photoURL
-                                                ? <img src={u.photoURL} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                : (u.display_name || u.email || 'U')[0].toUpperCase()
-                                            }
-                                        </div>
-                                        <div>
-                                            <div style={{ fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                {u.display_name || 'No name set'}
-                                                {isCurrentUser && <span style={{ fontSize: '0.7rem', color: 'var(--success)', background: 'var(--success-bg)', padding: '2px 8px', borderRadius: '20px' }}>You (Admin)</span>}
-                                            </div>
-                                            <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '2px' }}>{u.email}</div>
-                                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                                                ID: {u.firebaseId?.slice(0, 12)}... · Joined {new Date(u.createdAt).toLocaleDateString('en-IN')}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                        <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                                            {isExpanded ? '▲ Hide Chart' : '▼ View Chart'}
-                                        </span>
-                                        {!isCurrentUser && (
-                                            <button
-                                                className="delete-btn"
-                                                onClick={e => { e.stopPropagation(); handleDeleteUser(u.firebaseId, u.display_name || u.email); }}
-                                                disabled={deleting === u.firebaseId}
-                                                style={{ padding: '6px 14px', fontSize: '0.78rem' }}
-                                            >
-                                                {deleting === u.firebaseId ? 'Deleting...' : 'Delete'}
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Chart Area */}
-                                {isExpanded && (
-                                    <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)', background: 'rgba(0,0,0,0.15)' }}>
-                                        <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '4px' }}>
-                                            📈 Daily Performance — {months[selectedMonth]} {selectedYear}
-                                            {habits && <span style={{ color: 'var(--primary-light)', marginLeft: '8px' }}>({habits.length} habits)</span>}
-                                        </div>
-                                        {loadingHabits === u.firebaseId ? (
-                                            <div style={{ color: 'var(--text-dim)', padding: '20px', textAlign: 'center' }}>Loading...</div>
-                                        ) : (
-                                            <UserPerformanceChart
-                                                habits={habits}
-                                                selectedMonth={selectedMonth}
-                                                selectedYear={selectedYear}
-                                            />
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                    {users.length === 0 && <p style={{ color: 'var(--text-dim)', padding: '20px 0' }}>No users found.</p>}
-                </div>
-            </div>
-        </div>
-    );
+            {open === a.firebaseId && (habits[a.firebaseId] ? <Activity account={a} habits={habits[a.firebaseId]} /> : <p className="muted">Loading…</p>)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

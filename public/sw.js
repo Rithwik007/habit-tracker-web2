@@ -1,23 +1,20 @@
 // Service Worker for Habit Mastery
 // Handles offline caching strategy and push notifications
 
-const CACHE_NAME = 'habit-mastery-cache-v2';
+const CACHE_NAME = 'habit-mastery-cache-v3';
 const OFFLINE_URL = '/index.html';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.ico',
   '/icon-192.png',
-  '/icon-512.png',
-  '/vite.svg'
+  '/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Pre-caching static assets');
       return cache.addAll(STATIC_ASSETS);
     })
   );
@@ -32,7 +29,6 @@ self.addEventListener('activate', (event) => {
         return Promise.all(
           cacheNames.map((cacheName) => {
             if (cacheName !== CACHE_NAME) {
-              console.log('[Service Worker] Deleting old cache:', cacheName);
               return caches.delete(cacheName);
             }
           })
@@ -47,7 +43,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // Skip caching API calls and non-GET requests
-  if (request.method !== 'GET' || url.pathname.startsWith('/api/')) {
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
     return;
   }
 
@@ -86,7 +82,10 @@ self.addEventListener('fetch', (event) => {
 
       return fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          // The host answers unknown paths with index.html. Saving that under a
+          // script's name would break the app until the cache is cleared.
+          const isPage = (networkResponse.headers.get('content-type') || '').includes('text/html');
+          if (networkResponse.status === 200 && networkResponse.type === 'basic' && !isPage) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(request, responseClone);

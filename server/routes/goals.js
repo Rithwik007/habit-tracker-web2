@@ -1,71 +1,41 @@
 import express from 'express';
 import Goal from '../models/Goal.js';
+import { requireOwnId } from '../middleware/auth.js';
+import { HttpError } from '../middleware/errors.js';
+import * as schema from '../validation.js';
 
 const router = express.Router();
+router.param('userId', requireOwnId);
 
-// Get all goals history for a user
-// IMPORTANT: This MUST be defined BEFORE /:userId/:date to prevent route shadowing
+// Must stay above /:userId/:date, which would otherwise match it
 router.get('/history/:userId', async (req, res) => {
-  try {
-    const goals = await Goal.find({ userId: req.params.userId }).sort({ date: -1 });
-    res.json(goals);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+  res.json(await Goal.find({ userId: req.user.uid }).sort({ date: -1, createdAt: -1 }).limit(200).lean());
 });
 
-// Get goals for a user on a specific date
 router.get('/:userId/:date', async (req, res) => {
-  try {
-    const goals = await Goal.find({ userId: req.params.userId, date: req.params.date });
-    res.json(goals);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+  res.json(await Goal.find({ userId: req.user.uid, date: req.params.date }).lean());
 });
 
-// Create a goal
 router.post('/', async (req, res) => {
-  const goal = new Goal(req.body);
-  try {
-    const newGoal = await goal.save();
-    res.status(201).json(newGoal);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
+  const data = schema.goalCreate.parse(req.body);
+  if (data._id) {
+    const existing = await Goal.findOne({ _id: data._id, userId: req.user.uid }).lean();
+    if (existing) return res.json(existing);
   }
+  res.status(201).json(await Goal.create({ ...data, userId: req.user.uid }));
 });
 
-// Toggle goal completion
 router.put('/:id/toggle', async (req, res) => {
-  try {
-    const goal = await Goal.findById(req.params.id);
-    if (!goal) return res.status(404).json({ message: 'Goal not found' });
-    if (goal.userId !== req.user.uid) {
-      return res.status(403).json({ message: 'Forbidden: You do not own this goal' });
-    }
-    
-    goal.completed = !goal.completed;
-    await goal.save();
-    res.json(goal);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
+  const { completed } = schema.goalToggle.parse(req.body ?? {});
+  const goal = await Goal.findOne({ _id: req.params.id, userId: req.user.uid });
+  if (!goal) throw new HttpError(404, 'Goal not found');
+  goal.completed = completed ?? !goal.completed; // current clients always send the wanted state
+  res.json(await goal.save());
 });
 
-// Delete a goal
 router.delete('/:id', async (req, res) => {
-  try {
-    const goal = await Goal.findById(req.params.id);
-    if (!goal) return res.status(404).json({ message: 'Goal not found' });
-    if (goal.userId !== req.user.uid) {
-      return res.status(403).json({ message: 'Forbidden: You do not own this goal' });
-    }
-
-    await Goal.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Goal deleted' });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+  await Goal.deleteOne({ _id: req.params.id, userId: req.user.uid });
+  res.json({ ok: true });
 });
 
 export default router;

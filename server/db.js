@@ -1,0 +1,22 @@
+import User from './models/User.js';
+import Habit from './models/Habit.js';
+import HabitProfile from './models/HabitProfile.js';
+import Goal from './models/Goal.js';
+import Mood from './models/Mood.js';
+import Note from './models/Note.js';
+
+export const models = [User, Habit, HabitProfile, Goal, Mood, Note];
+
+/** Adds missing indexes and never drops any. Returns the names of models that failed. */
+export async function ensureIndexes() {
+  const failed = [];
+  for (const Model of models) {
+    try {
+      await Model.createIndexes();
+    } catch (err) {
+      failed.push(Model.modelName);
+      console.error(`[db] Indexes for ${Model.modelName} not created (${err.codeName || err.message}). Run: npm run db:migrate`);
+    }
+  }
+  return failed;
+}

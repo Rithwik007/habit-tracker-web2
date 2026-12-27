@@ -1,46 +1,48 @@
-import { Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import NavBar from './components/NavBar';
-import HomePage from './pages/HomePage';
-import MonthlyPage from './pages/MonthlyPage';
-import AnalyticsPage from './pages/AnalyticsPage';
-import ProgressPage from './pages/ProgressPage';
-import ManageHabitsPage from './pages/ManageHabitsPage';
-import NotesPage from './pages/NotesPage';
-import PageWrapper from './components/PageWrapper';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import SetupPage from './pages/SetupPage';
-import AdminPage from './pages/AdminPage';
-import ProfilesPage from './pages/ProfilesPage';
+import SyncStatus from './components/SyncStatus';
 import ProtectedRoute from './components/ProtectedRoute';
+import HomePage from './pages/HomePage';
+
+const MonthlyPage = lazy(() => import('./pages/MonthlyPage'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+const ProgressPage = lazy(() => import('./pages/ProgressPage'));
+const ManageHabitsPage = lazy(() => import('./pages/ManageHabitsPage'));
+const NotesPage = lazy(() => import('./pages/NotesPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const SetupPage = lazy(() => import('./pages/SetupPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
+
+const signedIn = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
 
 export default function App() {
-  const location = useLocation();
-  const isAuthPage = ['/login', '/register', '/setup'].includes(location.pathname);
+  const { pathname } = useLocation();
+  const isAuthPage = ['/login', '/register', '/setup'].includes(pathname);
 
   return (
     <div className="layout">
       {!isAuthPage && <NavBar />}
       <main className={isAuthPage ? 'auth-main-content' : 'main-content'}>
-        <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
-            {/* Public routes */}
+        <SyncStatus />
+        <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
+          <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-
-            {/* Protected routes */}
-            <Route path="/setup" element={<ProtectedRoute><PageWrapper><SetupPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/" element={<ProtectedRoute><PageWrapper><HomePage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/monthly" element={<ProtectedRoute><PageWrapper><MonthlyPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute><PageWrapper><AnalyticsPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/progress" element={<ProtectedRoute><PageWrapper><ProgressPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/notes" element={<ProtectedRoute><PageWrapper><NotesPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/manage" element={<ProtectedRoute><PageWrapper><ManageHabitsPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute><PageWrapper><AdminPage /></PageWrapper></ProtectedRoute>} />
-            <Route path="/profiles" element={<ProtectedRoute><PageWrapper><ProfilesPage /></PageWrapper></ProtectedRoute>} />
+            <Route path="/setup" element={signedIn(<SetupPage />)} />
+            <Route path="/" element={signedIn(<HomePage />)} />
+            <Route path="/monthly" element={signedIn(<MonthlyPage />)} />
+            <Route path="/analytics" element={signedIn(<AnalyticsPage />)} />
+            <Route path="/progress" element={signedIn(<ProgressPage />)} />
+            <Route path="/notes" element={signedIn(<NotesPage />)} />
+            <Route path="/manage" element={signedIn(<ManageHabitsPage />)} />
+            <Route path="/profiles" element={signedIn(<ProfilesPage />)} />
+            <Route path="/admin" element={signedIn(<AdminPage />)} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </AnimatePresence>
+        </Suspense>
       </main>
     </div>
   );
