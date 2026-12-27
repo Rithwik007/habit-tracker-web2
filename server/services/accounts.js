@@ -4,6 +4,8 @@ import Goal from '../models/Goal.js';
 import Note from '../models/Note.js';
 import Mood from '../models/Mood.js';
 import HabitProfile from '../models/HabitProfile.js';
+import AiSettings from '../models/AiSettings.js';
+import AiReview from '../models/AiReview.js';
 import { DEFAULT_TIMEZONE, localDay } from '../../shared/habitLogic.js';
 
 export const timezoneOf = (user) => user?.timezone || DEFAULT_TIMEZONE;
@@ -67,6 +69,6 @@ export async function switchProfile(userId, profileId, day) {
 
 /** The user goes last, so an interrupted delete can simply be repeated. */
 export async function deleteAccountData(userId) {
-  await Promise.all([Habit, Goal, Note, Mood, HabitProfile].map(Model => Model.deleteMany({ userId })));
+  await Promise.all([Habit, Goal, Note, Mood, HabitProfile, AiSettings, AiReview].map(Model => Model.deleteMany({ userId })));
   await User.deleteOne({ firebaseId: userId });
 }

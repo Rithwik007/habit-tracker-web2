@@ -1,4 +1,3 @@
-import cron from 'node-cron';
 import User from '../models/User.js';
 import Habit from '../models/Habit.js';
 import HabitProfile from '../models/HabitProfile.js';
@@ -141,5 +140,3 @@ export async function runNotifications({ now = new Date(), send } = {}) {
     running = false;
   }
 }
-
-export const startScheduler = () => cron.schedule('* * * * *', () => runNotifications());

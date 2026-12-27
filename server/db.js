@@ -4,8 +4,10 @@ import HabitProfile from './models/HabitProfile.js';
 import Goal from './models/Goal.js';
 import Mood from './models/Mood.js';
 import Note from './models/Note.js';
+import AiSettings from './models/AiSettings.js';
+import AiReview from './models/AiReview.js';
 
-export const models = [User, Habit, HabitProfile, Goal, Mood, Note];
+export const models = [User, Habit, HabitProfile, Goal, Mood, Note, AiSettings, AiReview];
 
 /** Adds missing indexes and never drops any. Returns the names of models that failed. */
 export async function ensureIndexes() {

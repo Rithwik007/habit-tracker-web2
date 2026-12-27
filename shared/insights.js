@@ -101,3 +101,25 @@ export function findPatterns(habits, ctx, { days = 180, limit = 4 } = {}) {
     .filter(p => !p.pair || (!seen.has(p.pair) && seen.add(p.pair))) // A->B and B->A are one finding
     .slice(0, limit);
 }
+
+/** Done and expected counts over a span of days (inclusive). Skipped and paused days do not count. */
+export function countRange(habit, ctx, from, to) {
+  const [{ byDay, start }] = prepare([habit], ctx.tz);
+  let done = 0;
+  let expected = 0;
+  for (let day = start && start > from ? start : from; start && day <= to; day = addDays(day, 1)) {
+    const c = byDay.get(day);
+    if (c?.status === 'skipped' || (!c && isPaused(habit, day)) || !isExpected(habit, day, ctx.today, ctx.tz, byDay)) continue;
+    expected++;
+    if (c && c.status !== 'partial') done++;
+  }
+  return { done, expected };
+}
+
+/** Habits given a fair try that still mostly do not happen, worst first. */
+export function strugglingHabits(habits, ctx) {
+  return habits.filter(h => !h.archivedAt)
+    .map(habit => ({ habit, ...countRange(habit, ctx, addDays(ctx.today, -28), addDays(ctx.today, -1)) }))
+    .filter(h => h.expected >= 8 && h.done / h.expected < 0.4)
+    .sort((a, b) => a.done / a.expected - b.done / b.expected);
+}

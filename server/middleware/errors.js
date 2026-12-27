@@ -10,7 +10,7 @@ export class HttpError extends Error {
 /** Only messages written for users leave the server; everything else is logged. */
 // eslint-disable-next-line no-unused-vars -- Express identifies error handlers by their four arguments
 export function errorHandler(err, req, res, next) {
-  if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
+  if (err instanceof HttpError) return res.status(err.status).json({ message: err.message, ...(err.code ? { code: err.code } : {}) });
   if (err instanceof ZodError) {
     const issue = err.issues[0];
     return res.status(400).json({ message: `${issue.path.join('.') || 'Request'}: ${issue.message}` });
