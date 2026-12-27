@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Ban, Check, ChevronLeft, ChevronRight, Minus } from 'lucide-react';
+import { Ban, Check, ChevronLeft, ChevronRight, Minus, Snowflake } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import LeetCodeGraph from '../components/LeetCodeGraph';
 import useScrollTo from '../hooks/useScrollTo';
-import { habitStart, indexCheckins, isExpected, profileOnDay } from '../../shared/habitLogic';
+import { calculateStreak, habitStart, indexCheckins, isExpected, profileOnDay } from '../../shared/habitLogic';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -77,6 +77,8 @@ export default function MonthlyPage() {
               {habits.map(habit => {
                 const byDay = indexCheckins(habit);
                 const start = habitStart(habit, ctx.tz, byDay);
+                const streak = calculateStreak(habit, ctx);
+                const frozen = new Set(streak.unit === 'day' ? streak.frozen : []);
                 let done = 0;
                 const cells = days.map(({ day, n, profileId }) => {
                   const c = byDay.get(day);
@@ -84,14 +86,15 @@ export default function MonthlyPage() {
                   if (status === 'completed') done++;
                   const active = !profileId || profileId === String(habit.profileId);
                   const due = active && day >= start && isExpected(habit, day, today, ctx.tz, byDay);
-                  const state = status || (day > today ? 'future' : !due ? 'off' : day === today ? 'open' : 'missed');
-                  const label = { completed: 'Done', skipped: 'Skipped', partial: 'Partly done', future: 'Upcoming', off: 'Not scheduled', open: 'Not done yet', missed: 'Missed' }[state];
+                  const state = status || (frozen.has(day) ? 'frozen' : day > today ? 'future' : !due ? 'off' : day === today ? 'open' : 'missed');
+                  const label = { completed: 'Done', skipped: 'Skipped', partial: 'Partly done', future: 'Upcoming', off: 'Not scheduled', open: 'Not done yet', missed: 'Missed', frozen: 'Missed, streak saved by a freeze' }[state];
                   const detail = habit.tracksValue && c && status !== 'skipped' ? ` (${c.value}${habit.valueTarget ? ` / ${habit.valueTarget}` : ''} ${habit.valueUnit || ''})` : '';
                   return (
                     <td key={n}>
                       <button type="button" className={`grid-cell ${state}`} disabled={day > today} title={label + detail} aria-label={`${habit.name}, ${day}: ${label}${detail}`} onClick={() => cycle(habit, day, c)}>
                         {status === 'completed' && <Check size={14} strokeWidth={3} />}
                         {status === 'partial' && <Minus size={14} strokeWidth={3} />}
+                        {state === 'frozen' && <Snowflake size={14} />}
                         {status === 'skipped' && <Ban size={13} />}
                       </button>
                     </td>

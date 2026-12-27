@@ -52,14 +52,6 @@ router.post('/:firebaseId/push-subscription', async (req, res) => {
   res.json({ ok: true });
 });
 
-router.patch('/:firebaseId/systemReminders', async (req, res) => {
-  const { water } = schema.systemReminders.parse(req.body).systemReminders;
-  const user = await update(req.user.uid, {
-    $set: { 'systemReminders.water.enabled': water.enabled, 'systemReminders.water.interval': water.interval }
-  });
-  res.json({ systemReminders: user.systemReminders });
-});
-
 router.delete('/:firebaseId', async (req, res) => {
   await deleteAccountData(req.user.uid);
   res.json({ ok: true });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { CalendarDays, ChartLine, CircleCheckBig, Layers, Menu, NotebookPen, Settings2, Shield, Trophy } from 'lucide-react';
+import { CalendarDays, CircleCheckBig, Layers, Menu, NotebookPen, Settings2, Shield, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ProfileModal from './ProfileModal';
 
@@ -10,7 +10,6 @@ const LINKS = [
   { to: '/monthly', icon: CalendarDays, label: 'Calendar', main: true },
   { to: '/progress', icon: Trophy, label: 'Progress', main: true },
   { to: '/manage', icon: Settings2, label: 'Habits', main: true },
-  { to: '/analytics', icon: ChartLine, label: 'Insights' },
   { to: '/notes', icon: NotebookPen, label: 'Notes' },
   { to: '/profiles', icon: Layers, label: 'Profiles' },
   { to: '/admin', icon: Shield, label: 'Admin', admin: true }

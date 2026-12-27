@@ -76,7 +76,7 @@ export function setApiUser(next) {
 function adoptLegacyQueue() {
   const old = load('offline_sync_queue', []);
   const items = old
-    .filter(i => i?.method?.toLowerCase() === 'post' && (/^\/habits\/\w+\/toggle$/.test(i.url) || i.url === '/notes' || i.url === '/moods'))
+    .filter(i => i?.method?.toLowerCase() === 'post' && (/^\/habits\/\w+\/toggle$/.test(i.url) || i.url === '/notes'))
     .map(({ url, data }) => ({ id: newId(), method: 'post', url, data }));
   if (items.length) localStorage.setItem(outboxKey(), JSON.stringify([...load(outboxKey(), []), ...items]));
   removeKeys(k => k === 'offline_sync_queue' || k === 'failed_sync_history' || k.startsWith('api_cache_') || k.startsWith('draft_val_'));
@@ -240,10 +240,7 @@ export const urls = {
   habits: (u) => `/habits/all/${u}`,
   profiles: () => '/profiles',
   user: (u) => `/users/${u}`,
-  notes: (u) => `/notes/${u}`,
-  mood: (u, day) => `/moods/${u}/${day}`,
-  goals: (u, day) => `/goals/${u}/${day}`,
-  goalHistory: (u) => `/goals/history/${u}`
+  notes: (u) => `/notes/${u}`
 };
 
 export const habitApi = {
@@ -256,23 +253,10 @@ export const habitApi = {
   checkIn: (id, date, entry) => change('post', `/habits/${id}/toggle`, entry ? { date, completed: true, ...entry } : { date, completed: false }, `checkin:${id}:${date}`)
 };
 
-export const goalApi = {
-  getAll: (u, day) => get(urls.goals(u, day)),
-  getHistory: (u) => get(urls.goalHistory(u)),
-  create: (goal) => change('post', '/goals', goal),
-  setDone: (id, completed) => change('put', `/goals/${id}/toggle`, { completed }, `goal:${id}`),
-  delete: (id) => change('delete', `/goals/${id}`)
-};
-
 export const noteApi = {
   getAll: (u) => get(urls.notes(u)),
   save: (date, content) => change('post', '/notes', { date, content }, `note:${date}`),
   delete: (u, date) => change('delete', `/notes/${u}/${date}`, undefined, `note:${date}`)
-};
-
-export const moodApi = {
-  getByDate: (u, day) => get(urls.mood(u, day)),
-  save: (date, score) => change('post', '/moods', { date, score }, `mood:${date}`)
 };
 
 export const userApi = {
@@ -280,7 +264,6 @@ export const userApi = {
   sync: (fields) => send('post', '/users/profile', fields),
   updateTheme: (u, theme) => send('patch', `/users/${u}/theme`, { theme }),
   addPushSubscription: (u, subscription) => send('post', `/users/${u}/push-subscription`, { subscription }),
-  updateSystemReminders: (u, systemReminders) => send('patch', `/users/${u}/systemReminders`, { systemReminders }),
   deleteUser: (u) => send('delete', `/users/${u}`)
 };
 

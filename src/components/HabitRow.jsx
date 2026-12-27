@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Ban, Check, Flame } from 'lucide-react';
+import { Ban, Check, Flame, Snowflake } from 'lucide-react';
+import { nextMilestone } from '../../shared/habitLogic';
 
 /** One habit on the Today list. `checkin` is today's record, if any. */
 export default function HabitRow({ habit, checkin, streak, optional, shortcut, onSet }) {
   const status = checkin?.status || (checkin ? 'completed' : null);
   const [draft, setDraft] = useState(null); // null = show the saved value
+  const [justDone, setJustDone] = useState(false); // animate on a tap, not on page load
+  const toGo = nextMilestone(streak.current, streak.unit) - streak.current;
   const logged = status && status !== 'skipped' ? checkin.value ?? 0 : 0;
   const target = habit.valueTarget;
   const unit = habit.valueUnit ? ` ${habit.valueUnit}` : '';
@@ -12,6 +15,7 @@ export default function HabitRow({ habit, checkin, streak, optional, shortcut, o
 
   const setValue = (value) => {
     setDraft(null);
+    if (value > 0 && status !== 'completed' && value >= (target ?? 0)) setJustDone(true);
     onSet(habit, value > 0 || target === 0 ? { value } : null);
   };
   const submit = (e) => {
@@ -21,11 +25,14 @@ export default function HabitRow({ habit, checkin, streak, optional, shortcut, o
   const toggle = () => {
     if (status === 'completed') onSet(habit, null);
     else if (habit.tracksValue) setValue(target || logged || 1);
-    else onSet(habit, { value: 1 });
+    else {
+      setJustDone(true);
+      onSet(habit, { value: 1 });
+    }
   };
 
   return (
-    <li className={`habit-row ${status || ''}`}>
+    <li className={`habit-row ${status || ''}${justDone && status === 'completed' ? ' just-done' : ''}`} onAnimationEnd={e => e.animationName === 'burst' && setJustDone(false)}>
       <div className="habit-main">
         <button type="button" className="habit-check" aria-pressed={status === 'completed'} onClick={toggle}>
           <span className="check-box" aria-hidden="true">{status === 'completed' && <Check size={18} strokeWidth={3} />}</span>
@@ -33,6 +40,8 @@ export default function HabitRow({ habit, checkin, streak, optional, shortcut, o
             <span className="habit-name">{habit.icon && habit.icon !== 'Star' && <span aria-hidden="true">{habit.icon} </span>}{habit.name}</span>
             <span className="habit-meta">
               {streak.current > 0 && <span className="habit-streak"><Flame size={13} aria-hidden="true" />{streak.current} {streak.unit}{streak.current === 1 ? '' : 's'}</span>}
+              {streak.current > 0 && toGo <= 3 && <span>{toGo} to {streak.current + toGo}</span>}
+              {streak.freezes > 0 && <span className="habit-freezes" title="Streak freezes: each one covers a missed day"><Snowflake size={13} aria-hidden="true" />{streak.freezes}<span className="sr-only"> streak freeze{streak.freezes === 1 ? '' : 's'}</span></span>}
               {habit.tracksValue && status !== 'skipped' && <span>{logged}{target ? ` / ${target}` : ''}{unit}</span>}
               {status === 'skipped' && <span>Skipped, streak is safe</span>}
               {optional && !status && <span>Optional today</span>}

@@ -9,9 +9,7 @@ import { runNotifications } from './jobs/notifications.js';
 import habitRoutes from './routes/habits.js';
 import userRoutes from './routes/users.js';
 import noteRoutes from './routes/notes.js';
-import moodRoutes from './routes/moods.js';
 import adminRoutes from './routes/admin.js';
-import goalRoutes from './routes/goals.js';
 import profileRoutes from './routes/profiles.js';
 import cronRoutes from './routes/cron.js';
 
@@ -34,8 +32,6 @@ export function createApp({ verifyToken, runJob = runNotifications, requestsPerM
   app.use('/api/habits', signedIn, habitRoutes);
   app.use('/api/users', signedIn, userRoutes);
   app.use('/api/notes', signedIn, noteRoutes);
-  app.use('/api/moods', signedIn, moodRoutes);
-  app.use('/api/goals', signedIn, goalRoutes);
   app.use('/api/profiles', signedIn, profileRoutes);
   app.use('/api/admin', signedIn, adminRoutes);
 

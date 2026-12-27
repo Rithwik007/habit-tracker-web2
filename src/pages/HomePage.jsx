@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import HabitRow from '../components/HabitRow';
-import GoalsCard from '../components/GoalsCard';
-import MoodCard from '../components/MoodCard';
-import { calculateStreak, indexCheckins, isDue, isExpected, prepare, scoreDay } from '../../shared/habitLogic';
+import Celebration from '../components/Celebration';
+import WeekStrip from '../components/WeekStrip';
+import { addDays, calculateStreak, indexCheckins, isDue, isExpected, perfectDays, prepare, scoreDay } from '../../shared/habitLogic';
+import { forgottenYesterday, headline, rewardFor } from '../../shared/rewards';
 
 function greeting() {
   const hour = new Date().getHours();
@@ -15,30 +16,51 @@ function greeting() {
   return hour < 18 ? 'Good afternoon' : 'Good evening';
 }
 
+const SHOWN_KEY = 'hm:rewards-shown';
+/** True the first time only, so re-ticking a box cannot replay a celebration. */
+function firstTime(id) {
+  try {
+    const shown = JSON.parse(localStorage.getItem(SHOWN_KEY)) || [];
+    if (shown.includes(id)) return false;
+    localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown, id].slice(-50)));
+  } catch {
+    // Storage is unavailable: celebrating twice is better than never
+  }
+  return true;
+}
+
 export default function HomePage() {
   const { user, profile } = useAuth();
   const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, ctx, today } = useData();
   const { addToast } = useToast();
   const lastChange = useRef(null);
+  const [reward, setReward] = useState(null);
+  const endReward = useCallback(() => setReward(null), []);
 
   const rows = useMemo(() => habits.flatMap(habit => {
     const byDay = indexCheckins(habit);
     if (!isDue(habit, today, ctx.tz, byDay)) return [];
     return [{ habit, checkin: byDay.get(today), streak: calculateStreak(habit, ctx), optional: !isExpected(habit, today, today, ctx.tz, byDay) }];
   }), [habits, today, ctx]);
-  const score = useMemo(() => scoreDay(prepare(habits, ctx.tz), today, ctx), [habits, today, ctx]);
-  const allDone = score && score.completed === score.total;
+  const { score, perfect } = useMemo(() => {
+    const prepared = prepare(habits, ctx.tz);
+    return { score: scoreDay(prepared, today, ctx), perfect: perfectDays(prepared, ctx) };
+  }, [habits, today, ctx]);
+  const message = useMemo(() => headline(rows, score, ctx), [rows, score, ctx]);
+  const forgotten = useMemo(() => forgottenYesterday(habits, ctx), [habits, ctx]);
 
   const set = useCallback((habit, entry) => {
     const previous = indexCheckins(habit).get(today) || null;
     const undo = () => { lastChange.current = null; checkIn(habit, today, previous); };
     lastChange.current = undo;
     checkIn(habit, today, entry);
-    if (entry && entry.status !== 'skipped') navigator.vibrate?.(10);
+    const earned = rewardFor(habits, habit, entry, ctx);
+    if (entry && entry.status !== 'skipped') navigator.vibrate?.(earned ? [15, 60, 30] : 10);
+    if (earned && firstTime(earned.id)) setReward(earned);
     // Checking off needs no message: the row shows it, and a second tap undoes it
     if (entry?.status === 'skipped') addToast(`Skipped ${habit.name}`, 'success', { label: 'Undo', run: undo });
     else if (!entry && previous) addToast(`Cleared ${habit.name}`, 'success', { label: 'Undo', run: undo });
-  }, [checkIn, today, addToast]);
+  }, [checkIn, today, addToast, habits, ctx]);
 
   // 1-9 check off, Z undoes
   useEffect(() => {
@@ -62,8 +84,9 @@ export default function HomePage() {
         <h1 className="page-title">{greeting()}, {name}</h1>
         {score && (
           <>
-            <progress className="day-progress" max="1" value={score.rate} aria-label="Today's progress" />
-            <p className="day-summary">{allDone ? 'All done for today. Nice work.' : `${score.completed} of ${score.total} done`}</p>
+            <WeekStrip habits={habits} ctx={ctx} />
+            <progress className="day-progress" max="1" value={score.rate} aria-label={`${score.completed} of ${score.total} done today`} />
+            <p className="day-summary" aria-live="polite">{message}{perfect > 1 && <span className="badge">{perfect} perfect days</span>}</p>
           </>
         )}
       </header>
@@ -82,8 +105,16 @@ export default function HomePage() {
         </ul>
       )}
 
-      <MoodCard uid={user.uid} today={today} />
-      <GoalsCard uid={user.uid} today={today} />
+      {forgotten.length > 0 && !habitsLoading && (
+        <details className="card fold">
+          <summary>Forgot to log yesterday?</summary>
+          <p className="muted small">Tap anything you did do. Your streak will catch up.</p>
+          <div className="chips">
+            {forgotten.map(h => <button key={h._id} type="button" className="chip" onClick={() => checkIn(h, addDays(today, -1), { value: h.tracksValue ? h.valueTarget || 1 : 1 })}>{h.name}</button>)}
+          </div>
+        </details>
+      )}
+      {reward && <Celebration key={reward.id} reward={reward} onDone={endReward} />}
     </div>
   );
 }

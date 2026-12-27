@@ -6,7 +6,7 @@ import { ensureIndexes, models } from '../server/db.js';
 import { runNotifications } from '../server/jobs/notifications.js';
 import { migrate } from '../server/scripts/migrate.js';
 
-const [User, Habit, HabitProfile, Goal, Mood, Note] = models;
+const [User, Habit, HabitProfile, , Mood, Note] = models;
 let stop;
 let sent;
 const send = async (device, body) => { sent.push({ to: device.endpoint, ...JSON.parse(body) }); };
@@ -63,19 +63,6 @@ describe('reminders', () => {
     expect(sent).toHaveLength(1);
     await at('2026-12-11T08:00:00Z', async () => { throw Object.assign(new Error('x'), { statusCode: 410 }); });
     expect((await User.findOne({ firebaseId: 'u' })).pushSubscriptions).toHaveLength(0);
-  });
-  it('water respects quiet hours and the interval', async () => {
-    await user('u', 'UTC', { systemReminders: { water: { enabled: true, interval: 60 } } });
-    for (const t of ['03:00', '08:00', '08:30', '09:00', '22:00']) await at(`2026-12-10T${t}:00Z`);
-    expect(sent).toHaveLength(2);
-  });
-  it('goals fire even if the exact minute was missed', async () => {
-    await user('u', 'UTC');
-    await Goal.create({ userId: 'u', text: 'Ship it', date: '2026-12-10', time: '08:03' });
-    await at('2026-12-10T08:00:00Z');
-    await at('2026-12-10T08:10:00Z');
-    await at('2026-12-10T08:20:00Z');
-    expect(sent.map(s => s.body)).toEqual(['Ship it']);
   });
   it('stays cheap: 300 users, 8 habits each, one year of history', async () => {
     const completions = Array.from({ length: 365 }, (_, i) => ({ date: new Date(Date.UTC(2025, 11, 10 + i)).toISOString().slice(0, 10), value: 1, status: 'completed' }));

@@ -6,7 +6,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
 
 const MonthlyPage = lazy(() => import('./pages/MonthlyPage'));
-const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const ProgressPage = lazy(() => import('./pages/ProgressPage'));
 const ManageHabitsPage = lazy(() => import('./pages/ManageHabitsPage'));
 const NotesPage = lazy(() => import('./pages/NotesPage'));
@@ -34,7 +33,7 @@ export default function App() {
             <Route path="/setup" element={signedIn(<SetupPage />)} />
             <Route path="/" element={signedIn(<HomePage />)} />
             <Route path="/monthly" element={signedIn(<MonthlyPage />)} />
-            <Route path="/analytics" element={signedIn(<AnalyticsPage />)} />
+            <Route path="/analytics" element={<Navigate to="/progress" replace />} />
             <Route path="/progress" element={signedIn(<ProgressPage />)} />
             <Route path="/notes" element={signedIn(<NotesPage />)} />
             <Route path="/manage" element={signedIn(<ManageHabitsPage />)} />

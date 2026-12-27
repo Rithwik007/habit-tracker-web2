@@ -47,17 +47,7 @@ export const checkin = z.object({
   value: z.number().finite().min(0).max(1e9).nullish()
 });
 
-export const goalCreate = z.object({
-  _id: objectId.optional(),
-  text: z.string().trim().min(1, 'is required').max(300),
-  date: day,
-  time: time.or(z.literal('')).default(''),
-  nagTime: minutes.default(0)
-});
-export const goalToggle = z.object({ completed: z.boolean().optional() });
-
 export const noteSave = z.object({ date: day, content: z.string().max(20_000) });
-export const moodSave = z.object({ date: pastOrToday, score: z.number().int().min(1).max(5) });
 
 const profileFields = {
   name: z.string().trim().min(1, 'is required').max(60),
@@ -80,10 +70,6 @@ export const userUpdate = z.object({
   timezone: z.string().refine(isValidTimeZone, 'unknown timezone')
 }).partial();
 export const themeUpdate = z.object({ theme: z.enum(['mastery', 'cyber', 'gold', 'toxic', 'oceanic']) });
-export const systemReminders = z.object({
-  systemReminders: z.object({ water: z.object({ enabled: z.boolean(), interval: z.number().int().min(15).max(1440) }) })
-});
-
 // The server POSTs to this URL, so only real browser push services are allowed.
 const PUSH_HOSTS = [/(^|\.)googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
 export const pushSubscription = z.object({

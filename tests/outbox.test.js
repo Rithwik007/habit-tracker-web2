@@ -135,6 +135,6 @@ describe('outbox', () => {
     await api.noteApi.getAll('u');
     await offline();
     expect(await api.noteApi.getAll('u')).toEqual({ data: [{ _id: 1 }], stale: true });
-    await expect(api.goalApi.getHistory('u')).rejects.toBeTruthy();
+    await expect(api.profileApi.getAll()).rejects.toBeTruthy();
   });
 });

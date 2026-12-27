@@ -214,53 +214,95 @@ const isActive = (habit, day, ctx) =>
 // --- Streaks ----------------------------------------------------------------
 
 /**
+ * Freezes forgive the odd bad day. They are worked out from history rather
+ * than stored, so filling in a forgotten day gives the freeze back.
+ */
+export const FREEZE = {
+  day: { every: 7, max: 2 }, // one per 7 done days, two held at most
+  week: { every: 4, max: 1 }
+};
+
+/** Runs through a habit's due days (or weeks) in order. */
+function createRun(unit) {
+  const { every, max } = FREEZE[unit];
+  let current = 0;
+  let longest = 0;
+  let freezes = 0;
+  const frozen = [];
+  return {
+    done() {
+      longest = Math.max(longest, ++current);
+      if (current % every === 0) freezes = Math.min(max, freezes + 1);
+    },
+    missed(day) {
+      if (current > 0 && freezes > 0) {
+        freezes--;
+        frozen.push(day);
+      } else {
+        current = 0;
+        freezes = 0;
+      }
+    },
+    result: () => ({ current, longest, freezes, frozen, unit })
+  };
+}
+
+/**
  * ctx: { today, tz, profileHistory, profiles }
  *  completed -> +1        skipped -> neutral       partial -> neutral
- *  missed    -> reset     today not done yet -> still open
+ *  missed    -> uses a freeze if there is one, otherwise resets
+ *  today not done yet -> still open
  * Weekly-quota habits count weeks; every other schedule counts days.
+ * Returns { current, longest, freezes, frozen, unit }; frozen lists the saved days.
  */
 export function calculateStreak(habit, ctx) {
   const byDay = indexCheckins(habit);
   const start = habitStart(habit, ctx.tz, byDay);
   const weekly = ruleOn(habit, ctx.today).type === 'times_per_week';
-  const unit = weekly ? 'week' : 'day';
-  if (!start || start > ctx.today) return { current: 0, longest: 0, unit };
-  return { ...(weekly ? weekStreak : dayStreak)(habit, byDay, start, ctx), unit };
+  const run = createRun(weekly ? 'week' : 'day');
+  if (start && start <= ctx.today) (weekly ? walkWeeks : walkDays)(run, habit, byDay, start, ctx);
+  return run.result();
 }
 
-function dayStreak(habit, byDay, start, ctx) {
-  let current = 0;
-  let longest = 0;
+function walkDays(run, habit, byDay, start, ctx) {
   const end = habit.archivedAt ? minDay(localDay(habit.archivedAt, ctx.tz), ctx.today) : ctx.today;
   for (let day = start; day <= end; day = addDays(day, 1)) {
     if (!isFixedDayDue(habit, day, ctx.tz)) continue;
     const c = byDay.get(day);
     if (c) {
-      if (statusOf(c) === 'completed') longest = Math.max(longest, ++current);
+      if (statusOf(c) === 'completed') run.done();
     } else if (day !== ctx.today && isActive(habit, day, ctx)) {
-      current = 0;
+      run.missed(day);
     }
   }
-  return { current, longest };
 }
 
-function weekStreak(habit, byDay, start, ctx) {
-  let current = 0;
-  let longest = 0;
+function walkWeeks(run, habit, byDay, start, ctx) {
   const since = ruleEntryOn(habit, ctx.today)?.effectiveFrom;
   const first = mondayOf(since && since > start ? since : start);
   for (let monday = first; monday <= ctx.today; monday = addDays(monday, 7)) {
     const { done, skipped } = weekSummary(byDay, monday);
     const needed = Math.max(0, ruleOn(habit, minDay(addDays(monday, 6), ctx.today)).timesPerWeek - skipped);
     if (done > 0 && done >= needed) {
-      longest = Math.max(longest, ++current);
+      run.done();
     } else if (needed > 0 && monday !== mondayOf(ctx.today)) {
       const active = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).some(d => isActive(habit, d, ctx));
-      if (active) current = 0;
+      if (active) run.missed(monday);
     }
   }
-  return { current, longest };
 }
+
+const MILESTONES = { day: [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 250, 300, 365], week: [2, 4, 8, 12, 20, 26, 39, 52] };
+
+/** After the first year, every 100 days or 26 weeks. */
+export function nextMilestone(current, unit) {
+  const listed = MILESTONES[unit].find(m => m > current);
+  if (listed) return listed;
+  const step = unit === 'week' ? 26 : 100;
+  return (Math.floor(current / step) + 1) * step;
+}
+export const isMilestone = (n, unit) => n > 0 && nextMilestone(n - 1, unit) === n;
+
 const minDay = (a, b) => (a < b ? a : b);
 
 // --- Scores -----------------------------------------------------------------
@@ -297,6 +339,21 @@ export function scoreDay(prepared, day, ctx) {
     if (c && statusOf(c) === 'completed') completed++;
   }
   return total === 0 ? null : { rate: earned / total, completed, total, profileId };
+}
+
+/**
+ * Days in a row on which everything was done. Days with nothing scheduled are
+ * passed over, and today counts once it is complete.
+ */
+export function perfectDays(prepared, ctx, limit = 400) {
+  let count = 0;
+  for (let i = 0; i < limit; i++) {
+    const score = scoreDay(prepared, addDays(ctx.today, -i), ctx);
+    if (!score) continue;
+    if (score.completed === score.total) count++;
+    else if (i > 0) break;
+  }
+  return count;
 }
 
 export function averageValue(habit) {

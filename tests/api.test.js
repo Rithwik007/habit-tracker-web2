@@ -41,10 +41,8 @@ describe('authorization', () => {
   const routes = [
     ['get', '/habits/alice'], ['get', '/habits/all/alice'], ['get', '/users/alice'], ['delete', '/users/alice'],
     ['patch', '/users/alice/theme', { theme: 'gold' }],
-    ['patch', '/users/alice/systemReminders', { systemReminders: { water: { enabled: true, interval: 60 } } }],
     ['post', '/users/alice/push-subscription', { subscription: { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'a', auth: 'b' } } }],
-    ['get', '/notes/alice'], ['get', `/notes/alice/${today}`], ['delete', `/notes/alice/${today}`],
-    ['get', `/moods/alice/${today}`], ['get', `/goals/alice/${today}`], ['get', '/goals/history/alice']
+    ['get', '/notes/alice'], ['get', `/notes/alice/${today}`], ['delete', `/notes/alice/${today}`]
   ];
   it.each(routes)('%s %s is forbidden to another user', async (m, url, body) => {
     await request(app)[m]('/api' + url).set('Authorization', 'Bearer mallory').send(body).expect(403);
@@ -56,20 +54,16 @@ describe('authorization', () => {
   });
   it("cannot touch another user's records by id", async () => {
     const h = await makeHabit('alice');
-    const g = (await as('alice').post('/goals', { text: 'x', date: today }).expect(201)).body;
     const p = (await as('alice').post('/profiles', { name: 'Trip' }).expect(201)).body;
     const m = as('mallory');
     await m.put(`/habits/${h._id}`, { name: 'x' }).expect(404);
     await m.post(`/habits/${h._id}/toggle`, { date: today }).expect(404);
     await m.del(`/habits/${h._id}`);
-    await m.put(`/goals/${g._id}/toggle`, { completed: true }).expect(404);
-    await m.del(`/goals/${g._id}`);
     await m.patch(`/profiles/${p._id}`, { name: 'x' }).expect(404);
     await m.del(`/profiles/${p._id}`).expect(404);
     await m.post(`/profiles/${p._id}/activate`).expect(404);
     await m.post(`/profiles/${p._id}/seed-habits`, { habits: [{ name: 'x' }] }).expect(404);
     expect(await stored('alice', h._id)).toMatchObject({ name: 'Gym', completions: [] });
-    expect((await as('alice').get(`/goals/alice/${today}`)).body).toHaveLength(1);
   });
   it('ignores identity sent in the body', async () => {
     await as('mallory').post('/users/profile', { userId: 'mallory', firebaseId: 'alice', email: 'rithwikracharla@gmail.com', display_name: 'Hacked' }).expect(200);
@@ -193,15 +187,8 @@ describe('accounts and the rest', () => {
     await as('alice').del(`/profiles/${p._id}`).expect(400);
     await as('alice').post('/profiles', { name: 'x', startDate: '2026-02-02', endDate: '2026-02-01' }).expect(400);
   });
-  it('goal completion is absolute, so a retry does not undo it', async () => {
-    const g = (await as('alice').post('/goals', { text: 'x', date: today })).body;
-    for (let i = 0; i < 2; i++) await as('alice').put(`/goals/${g._id}/toggle`, { completed: true }).expect(200);
-    expect((await as('alice').get(`/goals/alice/${today}`)).body[0].completed).toBe(true);
-  });
-  it('keeps one mood and one note per day', async () => {
-    await Promise.all([1, 2, 3, 4, 5].map(score => as('alice').post('/moods', { date: today, score }).expect(200)));
+  it('keeps one note per day', async () => {
     await Promise.all(['a', 'b', 'c'].map(content => as('alice').post('/notes', { date: today, content }).expect(200)));
-    expect(await mongoose.model('Mood').countDocuments({ userId: 'alice' })).toBe(1);
     expect(await mongoose.model('Note').countDocuments({ userId: 'alice' })).toBe(1);
   });
   it('refuses push endpoints that are not push services, and hides stored ones', async () => {

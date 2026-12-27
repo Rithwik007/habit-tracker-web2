@@ -67,7 +67,8 @@ describe('streaks', () => {
     const next = { ...h, frequency: { type: 'daily' }, ruleHistory: L.changeRule(h, { type: 'daily' }, '2026-12-15', '2026-11-01') };
     expect(before).toBe(19);
     expect(cur(next, ctx())).toBe(19);
-    expect(cur(next, ctx({ today: '2026-12-17' }))).toBe(0); // daily from the 15th, which was missed
+    expect(cur(next, ctx({ today: '2026-12-17' }))).toBe(19); // the 15th and 16th were missed; two freezes cover them
+    expect(cur(next, ctx({ today: '2026-12-18' }))).toBe(0);
   });
   it('keeps the check-in made on the morning of a profile switch', () => {
     const profileHistory = [
@@ -80,7 +81,7 @@ describe('streaks', () => {
     const frequency = { type: 'times_per_week', timesPerWeek: 3 };
     const wk = (mon, n) => run(mon, n);
     const h = habit({ createdAt: '2026-11-23T06:00:00Z', frequency, completions: [...wk('2026-11-23', 3), ...wk('2026-11-30', 3), ...wk('2026-12-07', 2)] });
-    expect(L.calculateStreak(h, ctx())).toEqual({ current: 0, longest: 2, unit: 'week' });
+    expect(L.calculateStreak(h, ctx())).toMatchObject({ current: 0, longest: 2, unit: 'week' });
     h.completions.push({ date: '2026-12-10', status: 'skipped' });
     expect(cur(h, ctx())).toBe(3);
   });
@@ -95,7 +96,21 @@ describe('streaks', () => {
     for (const h of hs) expect(cur(h, ctx({ profileHistory: [{ profileId: 'p', activatedAt: start, deactivatedAt: null }] }))).toBe(1095);
     expect(performance.now() - t).toBeLessThan(500);
   });
-  it('property: the streak equals the trailing run for random daily histories', () => {
+  it('a freeze is earned every 7 days, saves one miss, and two are the most you can hold', () => {
+    const at = (completions) => L.calculateStreak(habit({ createdAt: '2026-11-15T06:00:00Z', completions }), ctx());
+    const gap = [...run('2026-12-01', 7), ...run('2026-12-09', 7)]; // missed the 8th
+    expect(at(gap)).toMatchObject({ current: 14, frozen: ['2026-12-08'], freezes: 1 });
+    expect(at([...run('2026-12-02', 6), ...run('2026-12-09', 7)])).toMatchObject({ current: 7, frozen: [] }); // only 6 days: none earned
+    expect(at(run('2026-11-15', 31))).toMatchObject({ current: 31, freezes: 2 });
+    expect(at([...gap, ...run('2026-12-08', 1)])).toMatchObject({ current: 15, frozen: [], freezes: 2 }); // filled in later: refunded
+    expect(at(run('2026-11-15', 27))).toMatchObject({ current: 0, longest: 27 }); // three misses beat two freezes
+  });
+  it('milestones', () => {
+    expect([0, 3, 6, 365, 399, 400].map(n => L.nextMilestone(n, 'day'))).toEqual([3, 7, 7, 400, 400, 500]);
+    expect([0, 3, 4, 7, 365, 400].map(n => L.isMilestone(n, 'day'))).toEqual([false, true, false, true, true, true]);
+    expect(L.nextMilestone(52, 'week')).toBe(78);
+  });
+  it('property: freezes only ever help, and are never free', () => {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let n = 0; n < 200; n++) {
@@ -104,8 +119,19 @@ describe('streaks', () => {
       const completions = days.flatMap((d, i) => (d ? [{ date: L.addDays(from, i) }] : []));
       let expected = 0;
       for (let i = days.at(-1) ? 39 : 38; i >= 0 && days[i]; i--) expected++;
-      expect(cur(habit({ createdAt: from + 'T06:00:00Z', completions }), ctx())).toBe(expected);
+      const s = L.calculateStreak(habit({ createdAt: from + 'T06:00:00Z', completions }), ctx());
+      expect(s.current).toBeGreaterThanOrEqual(expected);
+      expect(s.current).toBeLessThanOrEqual(s.longest);
+      expect(s.frozen.length + s.freezes).toBeLessThanOrEqual(Math.floor(completions.length / 7));
+      if (s.frozen.length === 0) expect(s.current).toBe(expected);
     }
+  });
+});
+
+describe('perfect days', () => {
+  it('counts complete days in a row, ignoring rest days and an unfinished today', () => {
+    const weekdays = habit({ createdAt: '2026-12-01T06:00:00Z', frequency: { type: 'specific_days', days: [1, 2, 3, 4, 5] }, completions: run('2026-12-03', 12).filter(c => ![0, 6].includes(L.dayOfWeek(c.date))) });
+    expect(L.perfectDays(L.prepare([weekdays], TZ), ctx())).toBe(8);
   });
 });
 

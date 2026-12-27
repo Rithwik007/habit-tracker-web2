@@ -1,3 +1,5 @@
+// The moods feature was removed. The model stays so that old data is still
+// deleted along with an account.
 import mongoose from 'mongoose';
 
 const MoodSchema = new mongoose.Schema({

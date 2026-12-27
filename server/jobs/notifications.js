@@ -1,7 +1,6 @@
 import cron from 'node-cron';
 import User from '../models/User.js';
 import Habit from '../models/Habit.js';
-import Goal from '../models/Goal.js';
 import HabitProfile from '../models/HabitProfile.js';
 import { switchProfile, timezoneOf } from '../services/accounts.js';
 import { devicesOf, notifyUser } from './push.js';
@@ -15,8 +14,7 @@ import { addDays, indexCheckins, isDue, localClock, localDay } from '../../share
  * overlapping runs (or two servers) cannot both send it. If delivery fails the
  * claim is released and the next run tries again.
  */
-const PUSH_FIELDS = 'firebaseId timezone activeProfileId pushSubscriptions pushSubscription systemReminders';
-const WATER_HOURS = { from: 8 * 60, to: 22 * 60 }; // nobody wants a water reminder at 3 AM
+const PUSH_FIELDS = 'firebaseId timezone activeProfileId pushSubscriptions pushSubscription';
 const SWITCH_CATCH_UP_DAYS = 3; // still switch if the server was down on the start day
 const CONCURRENCY = 10;
 
@@ -80,23 +78,7 @@ async function switchProfiles(now) {
   });
 }
 
-async function remindWater(now, send, tally) {
-  const users = await User.find({ 'systemReminders.water.enabled': true }, PUSH_FIELDS).lean();
-  await forEachLimit(users.filter(u => devicesOf(u).length), async (user) => {
-    const { minutes } = localClock(now, timezoneOf(user));
-    const { interval, lastFired = null } = user.systemReminders.water;
-    if (minutes < WATER_HOURS.from || minutes >= WATER_HOURS.to || minutesSince(lastFired, now) < interval) return;
-    await deliver({
-      Model: User, id: user._id, user, send, tally,
-      expect: { 'systemReminders.water.lastFired': lastFired },
-      claim: { 'systemReminders.water.lastFired': now },
-      previous: { 'systemReminders.water.lastFired': lastFired },
-      message: { title: '💧 Time for some water', body: 'A quick glass keeps you going.', tag: 'system-water', data: { url: '/' } }
-    });
-  });
-}
-
-/** Shared by habits and goals: is a first reminder or a follow-up due now? */
+/** Is a first reminder or a follow-up due now? */
 function remind({ Model, doc, at, every, day, minutes, now, user, title, body, send, tally }) {
   if (minutes < toMinutes(at)) return undefined;
   const { lastReminderSentAt = '', lastNaggedAt = null } = doc;
@@ -140,19 +122,6 @@ async function remindHabits(now, send, tally) {
   });
 }
 
-async function remindGoals(now, send, tally) {
-  const utcDay = localDay(now, 'UTC');
-  const goals = await Goal.find({ date: { $in: [addDays(utcDay, -1), utcDay, addDays(utcDay, 1)] }, completed: false, time: { $ne: '' } }).lean();
-  const users = await usersById(goals.map(g => g.userId));
-  await forEachLimit(goals, async (goal) => {
-    const user = users.get(goal.userId);
-    if (!user) return;
-    const { day, minutes } = localClock(now, timezoneOf(user));
-    if (goal.date !== day) return;
-    await remind({ Model: Goal, doc: goal, at: goal.time, every: goal.nagTime, day, minutes, now, user, send, tally, title: '🎯 Goal reminder', body: goal.text });
-  });
-}
-
 let running = false;
 
 export async function runNotifications({ now = new Date(), send } = {}) {
@@ -160,7 +129,7 @@ export async function runNotifications({ now = new Date(), send } = {}) {
   running = true;
   const tally = { sent: 0, failed: 0 };
   try {
-    for (const step of [switchProfiles, remindWater, remindHabits, remindGoals]) {
+    for (const step of [switchProfiles, remindHabits]) {
       try {
         await step(now, send, tally);
       } catch (err) {

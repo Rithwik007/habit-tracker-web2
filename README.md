@@ -9,11 +9,14 @@ React 19 + Vite on the front, Express 5 + MongoDB behind it, Firebase for sign-i
 - **Schedules:** every day, certain weekdays, a number of times a week, or every few days
 - **Amounts:** track 2,000 ml or 10 pages, not only yes or no
 - **Skip:** a planned day off that neither adds to a streak nor breaks it
+- **Streak freezes:** every 7 days in a row earns one (two at most), and it covers a missed day by itself
+- **Rewards:** milestones, a perfect-day celebration and a week that fills up, each earned once by real progress
+- **Forgot yesterday?** One tap logs what you did but did not tick
 - **Offline:** check-ins are saved on the device first and sent when there is a connection
 - **Insights:** finds bad weekdays and habits that slip together, and stays quiet when the evidence is weak
 - **Reminders:** push notifications in your own timezone, only while a habit is still open
 - **Profiles:** separate sets of habits for phases such as holidays or exams, with optional dates
-- **Archive, reorder, undo, notes, mood and one-off goals**
+- **Archive, reorder, undo and daily notes**
 
 Keyboard on the Today page: `1` to `9` check off a habit, `Z` undoes.
 
@@ -38,7 +41,7 @@ npm run dev             # website on :5173, in a second terminal
 ## How it works
 
 ```
-shared/    Schedules, streaks, scores, insights. Pure functions used by both sides
+shared/    Schedules, streaks, scores, rewards, insights. Pure functions used by both sides
 server/    app.js builds the API; services/ holds writes; jobs/ sends reminders
 src/       The website. api.js holds the offline outbox
 tests/     Logic, API, reminder job, data migration and outbox
@@ -63,10 +66,12 @@ tests/     Logic, API, reminder job, data migration and outbox
 | Done | Adds one |
 | Skipped | Nothing |
 | Partly done (below target) | Nothing: does not add, does not break |
-| Missed | Back to zero |
+| Missed | Uses a freeze if there is one, otherwise back to zero |
 | Today, not done yet | Nothing until the day is over |
 
-Habits with a weekly number count weeks instead of days.
+Habits with a weekly number count weeks instead of days, and earn a freeze every 4 weeks (one at most).
+
+Freezes are worked out from history, not stored. Filling in a forgotten day therefore gives the freeze back.
 
 ## Deploying
 

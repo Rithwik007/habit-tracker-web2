@@ -99,7 +99,6 @@ progress::-moz-progress-bar { background: var(--primary-light); }
 .habit-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 8px 10px 16px; border-radius: var(--radius); text-align: left; }
 .habit-check:active .check-box { transform: scale(0.88); }
 .check-box { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; border: 2px solid var(--text-dim); transition: transform 0.12s, background 0.15s, border-color 0.15s; }
-.check-box.small { width: 24px; height: 24px; border-radius: 7px; }
 [aria-pressed='true'] > .check-box { background: var(--success); border-color: var(--success); color: #06281c; }
 .habit-text { flex: 1; min-width: 0; display: grid; }
 .habit-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -118,18 +117,37 @@ kbd { display: none; padding: 1px 8px; border: 1px solid var(--border); border-r
 @media (hover: hover) and (min-width: 1000px) { kbd { display: block; } }
 .skeleton-row { height: 66px; margin-bottom: 10px; border-radius: var(--radius); background: var(--bg-card); animation: pulse 1.2s infinite alternate; }
 @keyframes pulse { to { opacity: 0.45; } }
-.mood-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.mood-picker { display: flex; gap: 4px; }
-.mood-btn { width: 46px; height: 46px; font-size: 1.45rem; border-radius: 50%; opacity: 0.6; }
-.mood-btn:hover, .mood-btn[aria-pressed='true'] { opacity: 1; background: var(--surface-strong); }
-.mood-btn[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--primary-light); }
 .fold { display: block; }
 .fold summary { cursor: pointer; font-weight: 600; }
 .fold > :not(summary) { margin-top: 14px; }
-.goal-item { display: flex; align-items: center; border-top: 1px solid var(--border); }
-.habit-meta:empty { display: none; }
-.goal-item .habit-check { min-height: 52px; padding-left: 4px; }
-.goal-item.completed .habit-text { color: var(--text-dim); text-decoration: line-through; }
+
+/* Rewards */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.habit-freezes { display: inline-flex; align-items: center; gap: 3px; color: #7dd3fc; }
+.week-strip { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0 4px; }
+.week-strip li { display: grid; justify-items: center; gap: 4px; font-size: 0.8rem; color: var(--text-dim); }
+.week-strip .today { color: var(--text-main); font-weight: 700; }
+.ring { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: conic-gradient(var(--success) var(--fill), var(--surface-strong) 0); }
+.ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--bg); }
+.today .ring { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+.perfect .ring { background: var(--success); color: #06281c; }
+.perfect .ring::before { display: none; }
+.just-done .check-box { position: relative; animation: pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.just-done .check-box::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; animation: burst 0.55s ease-out forwards;
+  box-shadow: 0 -22px 0 -13px #34d399, 19px -11px 0 -13px #fbbf24, 19px 11px 0 -13px #818cf8, 0 22px 0 -13px #f472b6, -19px 11px 0 -13px #38bdf8, -19px -11px 0 -13px #fbbf24; }
+.just-done .habit-streak { animation: pop 0.45s 0.1s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.18); } }
+@keyframes burst { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.celebration { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.celebration-card { pointer-events: auto; display: grid; justify-items: center; gap: 6px; max-width: min(88vw, 340px); padding: 28px 32px; border-radius: 24px; background: var(--bg-2); border: 1px solid var(--border); box-shadow: 0 20px 60px rgb(0 0 0 / 60%); text-align: center; animation: arrive 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.celebration-card strong { font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
+.medal { display: grid; place-items: center; min-width: 84px; height: 84px; margin-bottom: 8px; padding: 0 14px; border-radius: 42px; background: linear-gradient(135deg, #fde68a, #f59e0b); color: #422006; font-size: 2rem; font-weight: 700; }
+@keyframes arrive { from { transform: scale(0.6) translateY(30px); opacity: 0; } }
+.confetti i { position: absolute; top: -20px; left: var(--x); width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: fall 2.6s var(--delay) ease-in; }
+@keyframes fall { 0% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), 105vh) rotate(var(--spin)); } }
+.milestones { display: flex; flex-wrap: wrap; gap: 6px; }
+.milestones li { list-style: none; min-width: 34px; padding: 3px 8px; border-radius: 99px; text-align: center; font-size: 0.8rem; font-weight: 700; background: linear-gradient(135deg, #fde68a, #f59e0b); color: #422006; }
+.milestones .next { background: none; color: var(--text-dim); box-shadow: inset 0 0 0 1px var(--border); }
 
 /* Calendar */
 .month-nav { display: flex; align-items: center; gap: 8px; }
@@ -145,6 +163,7 @@ kbd { display: none; padding: 1px 8px; border: 1px solid var(--border); border-r
 .grid-cell.partial { background: rgb(251 191 36 / 22%); color: var(--warning); border-color: rgb(251 191 36 / 55%); }
 .grid-cell.skipped { color: var(--warning); border-style: dashed; }
 .grid-cell.missed { background: rgb(248 113 113 / 13%); border-color: rgb(248 113 113 / 40%); }
+.grid-cell.frozen { background: rgb(125 211 252 / 16%); border-color: rgb(125 211 252 / 45%); color: #7dd3fc; }
 .grid-cell.open { border: 2px solid var(--primary-light); }
 .grid-cell.off, .grid-cell.future { opacity: 0.4; }
 .heatmap { display: flex; gap: 10px; padding-bottom: 6px; }
@@ -160,7 +179,6 @@ kbd { display: none; padding: 1px 8px; border: 1px solid var(--border); border-r
 .heatmap-label { font-size: 0.75rem; color: var(--text-dim); }
 
 /* Other pages */
-.chart { height: 260px; }
 .insights { display: grid; gap: 10px; padding-left: 20px; }
 .weekday-bars { list-style: none; display: grid; gap: 10px; }
 .weekday-bars li { display: grid; grid-template-columns: 40px 1fr 64px; align-items: center; gap: 12px; }
@@ -168,11 +186,11 @@ kbd { display: none; padding: 1px 8px; border: 1px solid var(--border); border-r
 .streak-row { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--border); }
 .streak-row:first-child { border-top: 0; }
 .streak-head { display: flex; justify-content: space-between; gap: 12px; }
-.profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
-.stat-card { padding: 16px; border-radius: var(--radius-sm); background: var(--surface); }
-.stat-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.stat-card dt { font-size: 0.8rem; color: var(--text-dim); }
-.stat-card dd { font-weight: 700; }
+.headline-stats { grid-template-columns: repeat(3, 1fr); text-align: center; }
+.headline-stats dd { font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
+.headline-stats dt { font-size: 0.85rem; color: var(--text-dim); }
+.headline-stats > div { display: flex; flex-direction: column; }
+.weekday-bars.wide li { grid-template-columns: minmax(70px, 160px) 1fr 64px; }
 .notes-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 20px; align-items: start; }
 .note-area { width: 100%; min-height: 260px; resize: vertical; }
 .note-list { max-height: 480px; overflow-y: auto; }
@@ -237,4 +255,4 @@ li.manage-row + li, li.reminder-row + li { border-top: 1px solid var(--border); 
   .notes-layout { grid-template-columns: minmax(0, 1fr); }
   .habit-value { padding-left: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; } }

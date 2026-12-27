@@ -8,8 +8,9 @@ This file tracks the latest features and improvements added to the Habit Mastery
 - **Offline:** changes wait in an outbox until the server confirms them. Before, a failed sync could discard them.
 - **Streaks:** correct in every timezone, unaffected by schedule edits, and counting backfilled days. Partly done days no longer add to a streak.
 - **One definition of completion** on every page, respecting schedules.
+- **Rewards:** streak freezes, milestones, perfect days, a week strip, and one-tap catch-up for yesterday.
 - **New:** archive, reorder, undo, insights, amounts with quick-add, several devices for reminders, keyboard shortcuts.
-- **Removed:** weather, points, and rotating slogans.
+- **Removed:** weather, points, slogans, mood, one-off goals, and the separate water reminder (use a habit with an amount and a repeating reminder). Saved data is kept in the database.
 
 ## June 22, 2026
 

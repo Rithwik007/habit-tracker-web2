@@ -1,3 +1,5 @@
+// The one-off goals feature was removed. The model stays so that old data is still
+// deleted along with an account.
 import mongoose from 'mongoose';
 
 const GoalSchema = new mongoose.Schema({
