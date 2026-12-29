@@ -39,6 +39,7 @@ function reply(req, body) {
   seen.push({ url: req.url, body, beta: req.headers['anthropic-beta'] });
   let r = script.length > 1 ? script.shift() : script[0];
   if (typeof r === 'function') r = r(body);
+  if (r.raw) return [r.status, r.raw];
   if (r.status) return [r.status, anthropic ? { type: 'error', error: r.error } : { error: r.error }];
   const n = seen.length;
   if (anthropic) {
@@ -156,6 +157,22 @@ describe('keys', () => {
   it('lists chat models only, newest first', async () => {
     expect((await as('amy').post('/ai/models', { provider: 'openrouter', key: KEY }).expect(200)).body).toEqual({ models: [{ id: 'chat-new', name: 'chat-new' }, { id: 'chat-old', name: 'chat-old' }], suggested: null });
     expect((await as('amy').post('/ai/models', { provider: 'anthropic', key: KEY }).expect(200)).body.suggested).toBe('claude-opus-5-6');
+  });
+  it("understands Gemini's own error shape, without a pointless second try", async () => {
+    script = [{ status: 400, raw: [{ error: { code: 400, message: 'Please pass a valid API key', status: 'INVALID_ARGUMENT' } }] }];
+    expect((await as('amy').put('/ai', { provider: 'gemini', key: KEY, model: 'm', consent: true }).expect(422)).body.code).toBe('key');
+    expect(seen).toHaveLength(1);
+  });
+  it('can switch model with the saved key, and keeps the old one if the new one fails', async () => {
+    await connectAi('amy', 'gemini', 'chat-old');
+    expect((await as('amy').get('/ai/models').expect(200)).body.models[0].id).toBe('chat-new');
+    script = [says({ ok: true })];
+    expect((await as('amy').put('/ai/model', { model: 'chat-new' }).expect(200)).body.model).toBe('chat-new');
+    expect(seen.at(-1).body).toMatchObject({ model: 'chat-new', reasoning_effort: 'low' });
+    script = [err(404, 'none')];
+    await as('amy').put('/ai/model', { model: 'missing' }).expect(422);
+    expect((await as('amy').get('/ai')).body.connected.model).toBe('chat-new');
+    await as('bob').get('/ai/models').expect(422);
   });
   it('without a server key everything else still works and AI says it is off', async () => {
     const saved = config.aiEncryptionKey;

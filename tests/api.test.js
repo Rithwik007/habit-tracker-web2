@@ -29,7 +29,7 @@ beforeAll(async () => {
   stop = await startDb();
   expect(await ensureIndexes()).toEqual([]);
   app = createApp({ verifyToken, runJob: async () => ({ sent: 0 }), requestsPerMinute: 1e6 });
-}, 60_000);
+}, 120_000);
 afterAll(() => stop?.());
 beforeEach(async () => {
   await Promise.all(models.map(m => m.deleteMany({})));

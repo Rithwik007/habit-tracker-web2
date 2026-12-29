@@ -19,8 +19,11 @@ export const PROVIDERS = {
 };
 
 const REQUEST = { timeout: 75_000, maxRetries: 1 };
+// Gemini sometimes hangs without answering; asking again quickly works better than waiting
+const GEMINI_REQUEST = { timeout: 30_000, maxRetries: 2 };
 const MAX_TOKENS = 16_000; // room for models that think before answering
-const DEFAULT_CLAUDE = 'claude-opus-5-6';
+// Preselected when the key can use them; people can pick anything else
+const SUGGESTED = { anthropic: 'claude-opus-5-6', gemini: 'models/gemini-3.5-flash-lite' };
 
 export class AiError extends HttpError {
   constructor(code, message) {
@@ -29,15 +32,20 @@ export class AiError extends HttpError {
   }
 }
 
+// Providers disagree on the shape of errors, so look at all of it
+const errorText = (err) => `${err?.code || ''} ${err?.message || ''} ${JSON.stringify(err?.error ?? '')}`.toLowerCase();
+const BAD_KEY = /api[ _]key not valid|valid api key|invalid api key|api_key_invalid/;
+
 /** Turns any provider failure into a message for the user. Nothing here may include the key. */
 function explain(err) {
   if (err instanceof AiError) return err;
   const status = err?.status;
-  const text = `${err?.code || ''} ${err?.error?.error?.type || ''} ${err?.message || ''}`.toLowerCase();
+  const text = errorText(err);
   console.warn(`[ai] provider error status=${status ?? 'none'} type=${err?.constructor?.name}`);
   if (status === 402 || /insufficient_quota|credit balance|billing/.test(text)) return new AiError('credit', 'Your AI account has no credit left. Add credit with your provider, then try again.');
-  if (status === 401 || status === 403 || /api[ _]key not valid|invalid api key/.test(text)) return new AiError('key', 'Your AI provider did not accept the key. Check it in the AI settings.');
+  if (status === 401 || status === 403 || BAD_KEY.test(text)) return new AiError('key', 'Your AI provider did not accept the key. Check it in the AI settings.');
   if (status === 404) return new AiError('model', 'That AI model is not available with your key. Pick another one in the AI settings.');
+  if (/Timeout/.test(err?.constructor?.name)) return new AiError('slow', 'Your AI took too long to answer. Try again, or pick a faster model in the AI settings.');
   if (status === 429) return new AiError('busy', 'Your AI provider says you are sending too much right now. Wait a minute and try again.');
   if (status === undefined || status >= 500) return new AiError('provider', 'Your AI provider is not responding. Please try again shortly.');
   return new AiError('model', 'This AI model could not handle the request. Try another model in the AI settings.');
@@ -76,7 +84,7 @@ async function withFallback(full, plain) {
   try {
     return await full();
   } catch (err) {
-    if (err?.status !== 400 && err?.status !== 422) throw err;
+    if ((err?.status !== 400 && err?.status !== 422) || BAD_KEY.test(errorText(err))) throw err;
     return plain();
   }
 }
@@ -106,7 +114,7 @@ function anthropicProvider({ apiKey, model, baseURL, beforeRequest }) {
     async listModels() {
       const models = [];
       for await (const m of client.models.list({ limit: 100 })) models.push({ id: m.id, name: m.display_name || m.id });
-      return { models, suggested: models.find(m => m.id === DEFAULT_CLAUDE)?.id ?? null };
+      return { models, suggested: models.find(m => m.id === SUGGESTED.anthropic)?.id ?? null };
     },
     async ask({ system, user, schema }) {
       const base = { model, max_tokens: MAX_TOKENS, messages: [{ role: 'user', content: user }] };
@@ -143,9 +151,10 @@ function anthropicProvider({ apiKey, model, baseURL, beforeRequest }) {
 const NOT_CHAT = /embed|whisper|tts|audio|image|dall-e|moderation|realtime|transcri|sora|veo|imagen|lyria|aqa|live/i;
 
 function openAiProvider({ provider, apiKey, model, baseURL, beforeRequest }) {
-  const client = new OpenAI({ apiKey, baseURL, organization: null, project: null, ...REQUEST });
+  const client = new OpenAI({ apiKey, baseURL, organization: null, project: null, ...(provider === 'gemini' ? GEMINI_REQUEST : REQUEST) });
   const strict = provider !== 'gemini'; // its compatibility layer does not document strict tools
-  const cap = provider === 'openai' ? { max_completion_tokens: MAX_TOKENS } : { max_tokens: MAX_TOKENS };
+  const cap = provider === 'openai' ? { max_completion_tokens: MAX_TOKENS }
+    : { max_tokens: MAX_TOKENS, ...(provider === 'gemini' ? { reasoning_effort: 'low' } : {}) }; // these tasks are small; deep thinking only adds waiting
   const create = async (body) => {
     await beforeRequest();
     const choice = (await client.chat.completions.create(body)).choices?.[0];
@@ -161,7 +170,7 @@ function openAiProvider({ provider, apiKey, model, baseURL, beforeRequest }) {
       const models = [];
       for await (const m of client.models.list()) if (!NOT_CHAT.test(m.id)) models.push({ id: m.id, name: m.name || m.id.replace(/^models\//, ''), created: m.created || 0 });
       models.sort((a, b) => b.created - a.created);
-      return { models: models.map(({ id, name }) => ({ id, name })), suggested: null };
+      return { models: models.map(({ id, name }) => ({ id, name })), suggested: models.find(m => m.id === SUGGESTED[provider])?.id ?? null };
     },
     async ask({ system, user, schema }) {
       const messages = (sys) => [{ role: 'system', content: sys }, { role: 'user', content: user }];

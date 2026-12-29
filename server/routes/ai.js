@@ -5,7 +5,7 @@ import AiSettings from '../models/AiSettings.js';
 import AiReview from '../models/AiReview.js';
 import User from '../models/User.js';
 import { AiError, connect, PROVIDERS } from '../ai/providers.js';
-import { publicSettings, requireAvailable, saveConnection, withAi } from '../ai/account.js';
+import { changeModel, listSavedModels, publicSettings, requireAvailable, saveConnection, withAi } from '../ai/account.js';
 import { aiAvailable } from '../ai/crypto.js';
 import { loadHabits } from '../ai/facts.js';
 import { planHabits, rescueHabit, simplifyList } from '../ai/features.js';
@@ -20,6 +20,7 @@ const model = z.string().trim().min(1, 'is required').max(200);
 const schemas = {
   models: z.object({ provider, key }),
   connect: z.object({ provider, key, model, consent: z.literal(true, 'is needed before your data can be sent') }),
+  model: z.object({ model }),
   settings: z.object({ autonomy: z.enum(['auto', 'ask']), weeklyReview: z.boolean(), dailyLimit: z.number().int().min(5).max(500) }).partial(),
   plan: z.object({ goal: z.string().trim().min(3, 'Tell me a little more').max(1000) }),
   rescue: z.object({ habitId: z.string().regex(/^[0-9a-f]{24}$/i) }),
@@ -53,6 +54,14 @@ router.post('/models', async (req, res) => {
   requireAvailable();
   const { provider: p, key: apiKey } = schemas.models.parse(req.body);
   res.json(await connect({ provider: p, apiKey }).listModels());
+});
+
+router.get('/models', async (req, res) => {
+  res.json(await listSavedModels(req.user.uid));
+});
+router.put('/model', async (req, res) => {
+  const saved = await changeModel(req.user.uid, schemas.model.parse(req.body).model);
+  res.json(publicSettings(saved, await todayFor(req.user.uid)));
 });
 
 router.put('/', async (req, res) => {

@@ -1,67 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowUp, Check, Undo2, X } from 'lucide-react';
-import { aiApi, errorMessage, readCache, writeCache } from '../../api';
+import { clearChat, mark, say, setDraft, useCoachChat } from '../../coachChat';
+import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import useRunAction from '../../hooks/useRunAction';
 import Thinking from './Thinking';
 
-const SAVED = '/coach-chat';
-const KEEP = 30;
-const SEND = 12;
 const STARTERS = ['What should I focus on today?', 'Which habit is going best?', 'Remind me to stretch at 8 pm every day'];
 
-/** What the model sees of an earlier message, including what became of its suggestions. */
-function asHistory({ role, text, done = [], proposals = [] }) {
-  const list = (label, items) => (items.length ? `\n[${label}: ${items.map(i => i.text).join('; ')}]` : '');
-  const by = (state) => proposals.filter(p => p.state === state);
-  const extra = list('Done', done.filter(d => !d.undone)) + list('Undone by the user', done.filter(d => d.undone))
-    + list('Approved by the user', by('yes')) + list('Declined by the user', by('no'));
-  return { role, text: `${text}${extra}`.slice(0, 2000) };
-}
-
 export default function Ask({ onUsed }) {
+  const { user } = useAuth();
   const { refreshHabits } = useData();
   const runAction = useRunAction();
-  const [messages, setMessages] = useState(() => readCache(SAVED) || []);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(null);
+  const { messages, draft, problem, busy } = useCoachChat(user.uid);
   const end = useRef(null);
 
-  useEffect(() => { writeCache(SAVED, messages.slice(-KEEP)); }, [messages]);
   useEffect(() => { if (messages.length || busy) end.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy]);
 
-  const say = async (words) => {
-    const said = words.trim();
-    if (!said || busy) return;
-    const next = [...messages, { role: 'user', text: said }];
-    setMessages(next);
-    setText('');
-    setProblem(null);
-    setBusy(true);
-    try {
-      const recent = next.slice(-SEND);
-      const { data } = await aiApi.chat(recent.slice(recent.findIndex(m => m.role === 'user')).map(asHistory));
-      if (data.done.length) await refreshHabits();
-      setMessages(list => [...list, { role: 'assistant', text: data.reply, done: data.done, proposals: data.proposals.map(p => ({ ...p, state: 'open' })) }]);
-    } catch (err) {
-      setMessages(messages); // put the words back so nothing has to be typed twice
-      setText(said);
-      setProblem(errorMessage(err, 'The AI could not answer. Please try again.'));
-      refreshHabits(); // it may have changed something before the connection dropped
-    } finally {
-      setBusy(false);
-      onUsed();
-    }
-  };
-
-  const edit = (index, key, item, change) => setMessages(list => list.map((m, i) => (i === index ? { ...m, [key]: m[key].map((x, j) => (j === item ? { ...x, ...change } : x)) } : m)));
+  const send = (text) => say(text, () => Promise.all([refreshHabits(), onUsed()]));
   const undo = async (index, item) => {
-    if (await runAction(messages[index].done[item].undo)) edit(index, 'done', item, { undone: true });
+    if (await runAction(messages[index].done[item].undo)) mark(index, 'done', item, { undone: true });
   };
   const decide = async (index, item, yes) => {
     if (yes && !(await runAction(messages[index].proposals[item].action))) return;
-    edit(index, 'proposals', item, { state: yes ? 'yes' : 'no' });
+    mark(index, 'proposals', item, { state: yes ? 'yes' : 'no' });
   };
   const decideAll = async (index) => {
     for (const [i, p] of messages[index].proposals.entries()) if (p.state === 'open') await decide(index, i, true);
@@ -72,7 +34,7 @@ export default function Ask({ onUsed }) {
       {messages.length === 0 && (
         <div className="chat-empty">
           <p>Tell me what you did, or what you want to change. For example, “gym done, drank 1.5 litres”.</p>
-          <div className="chips">{STARTERS.map(s => <button key={s} type="button" className="chip" disabled={busy} onClick={() => say(s)}>{s}</button>)}</div>
+          <div className="chips">{STARTERS.map(s => <button key={s} type="button" className="chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}</div>
         </div>
       )}
       <ol className="chat-log" aria-live="polite">
@@ -100,11 +62,11 @@ export default function Ask({ onUsed }) {
       {busy && <Thinking />}
       {problem && <p className="notice" role="alert">{problem}</p>}
       <div ref={end} />
-      <form className="chat-input" onSubmit={e => { e.preventDefault(); say(text); }}>
-        <input className="field" value={text} maxLength={1500} onChange={e => setText(e.target.value)} placeholder="Message your coach" aria-label="Message your coach" enterKeyHint="send" />
-        <button type="submit" className="add-btn" aria-label="Send" disabled={busy || !text.trim()}><ArrowUp size={20} /></button>
+      <form className="chat-input" onSubmit={e => { e.preventDefault(); send(draft); }}>
+        <input className="field" value={draft} maxLength={1500} onChange={e => setDraft(e.target.value)} placeholder="Message your coach" aria-label="Message your coach" enterKeyHint="send" />
+        <button type="submit" className="add-btn" aria-label="Send" disabled={busy || !draft.trim()}><ArrowUp size={20} /></button>
       </form>
-      {messages.length > 0 && <button type="button" className="link-btn small" disabled={busy} onClick={() => setMessages([])}>Clear conversation</button>}
+      {messages.length > 0 && <button type="button" className="link-btn small" disabled={busy} onClick={clearChat}>Clear conversation</button>}
     </section>
   );
 }

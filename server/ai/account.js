@@ -26,19 +26,11 @@ const busy = new Set();
 
 /** Runs fn with the user's AI, one job at a time, and remembers key problems. */
 export async function withAi(userId, day, fn) {
-  requireAvailable();
-  const settings = await AiSettings.findOne({ userId }).lean();
-  if (!settings) throw new AiError('off', 'Connect an AI provider first.');
+  const settings = await savedSettings(userId);
   if (busy.has(userId)) throw new AiError('busy', 'The AI is still working on your last request.');
   busy.add(userId);
   try {
-    let apiKey;
-    try {
-      apiKey = open(settings.sealedKey, userId);
-    } catch {
-      throw new AiError('key', 'Your saved key can no longer be read. Please connect again.');
-    }
-    const ai = connect({ provider: settings.provider, apiKey, model: settings.model, beforeRequest: () => spend(userId, day) });
+    const ai = connect({ provider: settings.provider, apiKey: savedKey(settings), model: settings.model, beforeRequest: () => spend(userId, day) });
     const result = await fn(ai, settings);
     if (settings.problem) await AiSettings.updateOne({ userId }, { $set: { problem: '' } });
     return result;
@@ -50,12 +42,42 @@ export async function withAi(userId, day, fn) {
   }
 }
 
+function savedKey(settings) {
+  try {
+    return open(settings.sealedKey, settings.userId);
+  } catch {
+    throw new AiError('key', 'Your saved key can no longer be read. Please connect again.');
+  }
+}
+async function savedSettings(userId) {
+  requireAvailable();
+  const settings = await AiSettings.findOne({ userId }).lean();
+  if (!settings) throw new AiError('off', 'Connect an AI provider first.');
+  return settings;
+}
+
+async function testModel({ provider, key, model }) {
+  const reply = await connect({ provider, apiKey: key, model }).ask({ system: 'You are checking a connection.', user: 'Set ok to true.', schema: z.object({ ok: z.boolean() }) });
+  if (typeof reply.ok !== 'boolean') throw new AiError('model', 'This model cannot give structured answers. Pick another one.');
+}
+
+/** Models the saved key can use. */
+export async function listSavedModels(userId) {
+  const settings = await savedSettings(userId);
+  return connect({ provider: settings.provider, apiKey: savedKey(settings) }).listModels();
+}
+
+/** Switches model with the saved key, after checking that it works. */
+export async function changeModel(userId, model) {
+  const settings = await savedSettings(userId);
+  await testModel({ provider: settings.provider, key: savedKey(settings), model });
+  return AiSettings.findOneAndUpdate({ userId }, { $set: { model, problem: '' } }, { returnDocument: 'after' }).lean();
+}
+
 /** Saves a connection only after a real request with that key and model has worked. */
 export async function saveConnection(userId, { provider, key, model }) {
   requireAvailable();
-  const ai = connect({ provider, apiKey: key, model });
-  const reply = await ai.ask({ system: 'You are checking a connection.', user: 'Set ok to true.', schema: z.object({ ok: z.boolean() }) });
-  if (typeof reply.ok !== 'boolean') throw new AiError('model', 'This model cannot give structured answers. Pick another one.');
+  await testModel({ provider, key, model });
   return AiSettings.findOneAndUpdate({ userId }, {
     $set: { provider, model, sealedKey: seal(key, userId), keyHint: key.slice(-4), consentAt: new Date(), problem: '' }
   }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }).lean();

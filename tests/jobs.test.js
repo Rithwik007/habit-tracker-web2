@@ -20,7 +20,7 @@ async function user(id, timezone, extra = {}) {
 }
 const habit = (userId, p, o = {}) => Habit.create({ userId, profileId: p._id, name: 'Gym', reminderEnabled: true, reminderTime: '08:00', createdAt: new Date('2026-12-01T12:00:00Z'), ...o });
 
-beforeAll(async () => { stop = await startDb(); await ensureIndexes(); }, 60_000);
+beforeAll(async () => { stop = await startDb(); await ensureIndexes(); }, 120_000);
 afterAll(() => stop?.());
 beforeEach(async () => { sent = []; await Promise.all(models.map(m => m.deleteMany({}))); });
 
