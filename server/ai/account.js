@@ -30,7 +30,7 @@ export async function withAi(userId, day, fn) {
   if (busy.has(userId)) throw new AiError('busy', 'The AI is still working on your last request.');
   busy.add(userId);
   try {
-    const ai = connect({ provider: settings.provider, apiKey: savedKey(settings), model: settings.model, beforeRequest: () => spend(userId, day) });
+    const ai = connect({ provider: settings.provider, apiKey: savedKey(settings), model: settings.model, beforeRequest: () => spend(userId, day), useBackup: true });
     const result = await fn(ai, settings);
     if (settings.problem) await AiSettings.updateOne({ userId }, { $set: { problem: '' } });
     return result;

@@ -19,11 +19,12 @@ export const PROVIDERS = {
 };
 
 const REQUEST = { timeout: 75_000, maxRetries: 1 };
-// Gemini sometimes hangs without answering; asking again quickly works better than waiting
-const GEMINI_REQUEST = { timeout: 30_000, maxRetries: 2 };
+// Some Gemini models hang for minutes at busy times. Waiting or asking the same one
+// again does not help, so a stuck or overloaded model hands over to this fast one.
+export const GEMINI = { backup: 'models/gemini-3.5-flash-lite', request: { timeout: 30_000, maxRetries: 1 }, firstTry: { timeout: 20_000, maxRetries: 0 } };
 const MAX_TOKENS = 16_000; // room for models that think before answering
 // Preselected when the key can use them; people can pick anything else
-const SUGGESTED = { anthropic: 'claude-opus-5-6', gemini: 'models/gemini-3.5-flash-lite' };
+const SUGGESTED = { anthropic: 'claude-opus-5-6', gemini: GEMINI.backup };
 
 export class AiError extends HttpError {
   constructor(code, message) {
@@ -150,14 +151,33 @@ function anthropicProvider({ apiKey, model, baseURL, beforeRequest }) {
 
 const NOT_CHAT = /embed|whisper|tts|audio|image|dall-e|moderation|realtime|transcri|sora|veo|imagen|lyria|aqa|live/i;
 
-function openAiProvider({ provider, apiKey, model, baseURL, beforeRequest }) {
-  const client = new OpenAI({ apiKey, baseURL, organization: null, project: null, ...(provider === 'gemini' ? GEMINI_REQUEST : REQUEST) });
+function openAiProvider({ provider, apiKey, model: chosen, baseURL, beforeRequest, useBackup }) {
+  let model = chosen; // may move to the backup, and then stays there for this job
+  const client = new OpenAI({ apiKey, baseURL, organization: null, project: null, ...(provider === 'gemini' ? GEMINI.request : REQUEST) });
   const strict = provider !== 'gemini'; // its compatibility layer does not document strict tools
   const cap = provider === 'openai' ? { max_completion_tokens: MAX_TOKENS }
     : { max_tokens: MAX_TOKENS, ...(provider === 'gemini' ? { reasoning_effort: 'low' } : {}) }; // these tasks are small; deep thinking only adds waiting
+  const send = async (body) => {
+    if (provider !== 'gemini' || !useBackup || model === GEMINI.backup) return client.chat.completions.create({ ...body, model });
+    try {
+      return await client.chat.completions.create({ ...body, model }, GEMINI.firstTry);
+    } catch (err) {
+      if (err?.status !== undefined && err.status !== 429 && err.status < 500) throw err;
+      console.warn(`[ai] gemini model stuck or overloaded, status=${err?.status ?? 'none'}; using the backup model`);
+      await beforeRequest();
+      let answer;
+      try {
+        answer = await client.chat.completions.create({ ...body, model: GEMINI.backup });
+      } catch {
+        throw err; // the first problem is the one the user can act on
+      }
+      model = GEMINI.backup;
+      return answer;
+    }
+  };
   const create = async (body) => {
     await beforeRequest();
-    const choice = (await client.chat.completions.create(body)).choices?.[0];
+    const choice = (await send(body)).choices?.[0];
     if (!choice?.message) throw new AiError('answer', 'The AI sent an empty answer. Please try again.');
     if (choice.message.refusal || choice.finish_reason === 'content_filter') throw new AiError('refused', 'The AI declined that request. Try wording it differently.');
     if (choice.finish_reason === 'length') throw new AiError('answer', 'The AI could not finish its answer. Please try again.');
@@ -175,8 +195,8 @@ function openAiProvider({ provider, apiKey, model, baseURL, beforeRequest }) {
     async ask({ system, user, schema }) {
       const messages = (sys) => [{ role: 'system', content: sys }, { role: 'user', content: user }];
       const choice = await withFallback(
-        () => create({ model, ...cap, messages: messages(system), response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: jsonSchema(schema) } } }),
-        () => create({ model, messages: messages(system + inPrompt(schema)) })
+        () => create({ ...cap, messages: messages(system), response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: jsonSchema(schema) } } }),
+        () => create({ messages: messages(system + inPrompt(schema)) })
       );
       return readJson(choice.message.content || '');
     },
@@ -186,8 +206,8 @@ function openAiProvider({ provider, apiKey, model, baseURL, beforeRequest }) {
       return {
         async next() {
           const { message } = await withFallback(
-            () => create({ model, ...cap, messages: history, tools: definitions(strict) }),
-            () => create({ model, messages: history, tools: definitions(false) })
+            () => create({ ...cap, messages: history, tools: definitions(strict) }),
+            () => create({ messages: history, tools: definitions(false) })
           );
           history.push(message); // unchanged: some providers attach signatures they need back
           const calls = (message.tool_calls || []).filter(c => c.type === 'function').map(c => {
@@ -205,12 +225,15 @@ function openAiProvider({ provider, apiKey, model, baseURL, beforeRequest }) {
   };
 }
 
-/** beforeRequest runs before every billed request; it enforces the daily limit. */
-export function connect({ provider, apiKey, model, beforeRequest = async () => {} }) {
+/**
+ * beforeRequest runs before every billed request; it enforces the daily limit.
+ * useBackup lets a stuck Gemini model hand over; off when testing one exact model.
+ */
+export function connect({ provider, apiKey, model, beforeRequest = async () => {}, useBackup = false }) {
   const { baseURL } = PROVIDERS[provider];
   const ai = provider === 'anthropic'
     ? anthropicProvider({ apiKey, model, baseURL, beforeRequest })
-    : openAiProvider({ provider, apiKey, model, baseURL, beforeRequest });
+    : openAiProvider({ provider, apiKey, model, baseURL, beforeRequest, useBackup });
   return {
     listModels: () => guarded(() => ai.listModels()),
     ask: (request) => guarded(() => ai.ask(request)),

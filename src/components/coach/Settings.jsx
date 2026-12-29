@@ -35,6 +35,7 @@ export default function Settings({ ai, onChange }) {
     <section className="card">
       <h2>AI settings</h2>
       <p>{connected.providerName}<br /><span className="muted small">{connected.model} · key ending in {connected.keyHint}</span></p>
+      {connected.provider === 'gemini' && !connected.model.endsWith('gemini-3.5-flash-lite') && <p className="muted small">If this model gets stuck, the coach uses the faster gemini-3.5-flash-lite for that answer.</p>}
       {models ? (
         <form className="row" onSubmit={saveModel}>
           <input className="field grow" list="saved-models" aria-label="Model" value={model} onChange={e => setModel(e.target.value)} placeholder="Choose or type a model" autoComplete="off" autoFocus />

@@ -8,7 +8,7 @@ import { startDb } from './setup-db.js';
 import { createApp } from '../server/app.js';
 import { config } from '../server/config.js';
 import { ensureIndexes, models } from '../server/db.js';
-import { PROVIDERS, readJson } from '../server/ai/providers.js';
+import { GEMINI, PROVIDERS, readJson } from '../server/ai/providers.js';
 import { open, seal } from '../server/ai/crypto.js';
 import { checkNumbers } from '../server/ai/features.js';
 import { mayRun } from '../server/ai/assistant.js';
@@ -39,6 +39,7 @@ function reply(req, body) {
   seen.push({ url: req.url, body, beta: req.headers['anthropic-beta'] });
   let r = script.length > 1 ? script.shift() : script[0];
   if (typeof r === 'function') r = r(body);
+  if (r.hang) return [0, 'hang'];
   if (r.raw) return [r.status, r.raw];
   if (r.status) return [r.status, anthropic ? { type: 'error', error: r.error } : { error: r.error }];
   const n = seen.length;
@@ -80,6 +81,7 @@ beforeAll(async () => {
     let raw = '';
     q.on('data', d => { raw += d; }).on('end', () => {
       const [status, json] = reply(q, raw ? JSON.parse(raw) : undefined);
+      if (json === 'hang') return; // never answers
       s.writeHead(status, { 'Content-Type': 'application/json', Connection: 'close', 'x-should-retry': 'false' }).end(JSON.stringify(json));
     });
   });
@@ -173,6 +175,35 @@ describe('keys', () => {
     await as('amy').put('/ai/model', { model: 'missing' }).expect(422);
     expect((await as('amy').get('/ai')).body.connected.model).toBe('chat-new');
     await as('bob').get('/ai/models').expect(422);
+  });
+  describe('a stuck Gemini model', () => {
+    const firstTry = GEMINI.firstTry;
+    beforeEach(() => { GEMINI.firstTry = { timeout: 300, maxRetries: 0 }; });
+    afterAll(() => { GEMINI.firstTry = firstTry; });
+    const used = () => seen.map(s => s.body.model);
+
+    it.each([['hangs', { hang: true }], ['is overloaded', err(503, 'overloaded')], ['is out of quota', err(429, 'quota')]])('that %s hands over to the fast one, and stays there', async (_, problem) => {
+      await connectAi('amy', 'gemini', 'chat-new');
+      const id = await make('amy', 'Skin care');
+      script = [problem, { calls: [['log_checkins', { items: [{ ref: 'h1', date: today, result: 'done', value: null }] }]] }, says('Logged.')];
+      const { body } = await chat('skin care done').expect(200);
+      expect(body.done).toHaveLength(1);
+      expect((await get(id)).completions).toHaveLength(1);
+      expect(used()).toEqual(['chat-new', GEMINI.backup, GEMINI.backup]);
+      expect((await as('amy').get('/ai')).body.connected).toMatchObject({ model: 'chat-new', usedToday: 3 });
+    });
+    it('reports the first problem if the fast one fails too', async () => {
+      await connectAi('amy', 'gemini', 'chat-new');
+      script = [{ hang: true }, err(404, 'none')];
+      expect((await as('amy').post('/ai/plan', { goal: 'get fit' }).expect(422)).body.code).toBe('slow');
+    });
+    it('does not hand over for a wrong key, or when testing a model', async () => {
+      await connectAi('amy', 'gemini', 'chat-new');
+      script = [err(401, 'bad key')];
+      await as('amy').post('/ai/plan', { goal: 'get fit' }).expect(422);
+      await as('amy').put('/ai/model', { model: 'other' }).expect(422);
+      expect(used()).not.toContain(GEMINI.backup);
+    });
   });
   it('without a server key everything else still works and AI says it is off', async () => {
     const saved = config.aiEncryptionKey;

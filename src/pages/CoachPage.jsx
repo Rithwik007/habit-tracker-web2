@@ -29,7 +29,7 @@ export default function CoachPage() {
         {tab === 'ask' && <Ask onUsed={reload} />}
         {tab === 'plan' && <Plan onUsed={reload} />}
         {tab === 'lighten' && <Lighten onUsed={reload} />}
-        {tab === 'review' && <Review weekly={connected.weeklyReview} onUsed={reload} />}
+        {tab === 'review' && <Review weekly={connected.weeklyReview} onUsed={reload} onLighten={() => setTab('lighten')} />}
         {tab === 'settings' && <Settings ai={ai} onChange={setConnected} />}
       </>
     );
