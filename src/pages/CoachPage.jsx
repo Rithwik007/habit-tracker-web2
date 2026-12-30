@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import useAi from '../hooks/useAi';
 import { useToast } from '../context/ToastContext';
+import Orb from '../components/Orb';
 import Connect from '../components/coach/Connect';
 import Ask from '../components/coach/Ask';
 import Plan from '../components/coach/Plan';
@@ -24,7 +25,7 @@ export default function CoachPage() {
   else {
     body = (
       <>
-        <div className="tabs scroll-x">{TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
+        <div className="tabs">{TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
         {connected.problem && <p className="notice" role="alert">{connected.problem} <button type="button" className="link-btn" onClick={() => setTab('settings')}>Open settings</button></p>}
         {tab === 'ask' && <Ask onUsed={reload} />}
         {tab === 'plan' && <Plan onUsed={reload} />}
@@ -34,5 +35,5 @@ export default function CoachPage() {
       </>
     );
   }
-  return <div className="page narrow"><h1 className="page-title">Coach</h1>{body}</div>;
+  return <div className="page narrow"><div className="coach-head"><Orb large /><h1 className="page-title">Coach</h1></div>{body}</div>;
 }

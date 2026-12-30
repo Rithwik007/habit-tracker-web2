@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Gate from '../components/Gate';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -29,8 +30,7 @@ export default function SetupPage() {
   };
 
   return (
-    <div className="auth-card wide">
-      <h1 className="auth-title">Welcome</h1>
+    <Gate title={step === 1 ? 'Welcome' : 'Pick your first habits'}>
       {step === 1 ? (
         <form className="auth-form" onSubmit={e => { e.preventDefault(); if (name.trim()) setStep(2); }}>
           <label>What should we call you?<input className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} autoComplete="given-name" autoFocus /></label>
@@ -44,6 +44,6 @@ export default function SetupPage() {
           <button type="button" className="link-btn" disabled={saving} onClick={() => setStep(1)}>Back</button>
         </div>
       )}
-    </div>
+    </Gate>
   );
 }

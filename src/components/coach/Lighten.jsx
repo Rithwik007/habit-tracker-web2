@@ -3,6 +3,7 @@ import { aiApi } from '../../api';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import useAsk from '../../hooks/useAsk';
+import Glyph from '../Glyph';
 import Thinking from './Thinking';
 import { describeRule } from '../../../shared/habitLogic';
 import { strugglingHabits } from '../../../shared/insights';
@@ -43,7 +44,7 @@ function Simplify({ onUsed }) {
       {answer && !busy && (
         <>
           <p>{answer.message}</p>
-          <ul className="plain-list keep-list">
+          <ul className="keep-list">
             {[...habits].sort((a, b) => why.has(b._id) - why.has(a._id)).map(h => (
               <li key={h._id}><label className="check-label"><input type="checkbox" checked={keep.has(h._id)} onChange={() => toggle(h._id)} /><span>{h.name}{why.has(h._id) && <span className="muted small">{why.get(h._id)}</span>}</span></label></li>
             ))}
@@ -81,9 +82,10 @@ function Rescue({ onUsed }) {
     <section className="card">
       <h2>Make a habit easier</h2>
       {struggling.length === 0 && <p className="muted">Nothing is slipping badly right now. Habits that keep being missed will show up here.</p>}
-      <ul className="plain-list">
+      <ul className="struggle">
         {struggling.map(({ habit, done, expected }) => (
-          <li key={habit._id} className="manage-row">
+          <li key={habit._id}>
+            <Glyph habit={habit} />
             <div className="grow"><strong>{habit.name}</strong><p className="muted small">{done} of {expected} in the last 4 weeks</p></div>
             <button type="button" className="chip" disabled={busy} aria-label={`Help me with ${habit.name}`} onClick={() => ask(habit._id)}>Help me</button>
             {busy && asking === habit._id && <Thinking />}

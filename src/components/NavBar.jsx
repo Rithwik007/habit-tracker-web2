@@ -1,15 +1,17 @@
-import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import { CalendarDays, CircleCheckBig, Layers, Menu, NotebookPen, Settings2, Shield, Sparkles, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { CalendarDays, Ellipsis, Layers, NotebookPen, Shield, Sparkles, SquarePen, Sunrise, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ProfileModal from './ProfileModal';
 
-// `main` links sit in the phone's bottom bar; the rest are under More
-const LINKS = [
-  { to: '/', icon: CircleCheckBig, label: 'Today', main: true },
-  { to: '/monthly', icon: CalendarDays, label: 'Calendar', main: true },
-  { to: '/progress', icon: Trophy, label: 'Progress', main: true },
-  { to: '/manage', icon: Settings2, label: 'Habits', main: true },
+// `MAIN` sits in the phone's dock; the rest opens from More. On a computer all are in the rail.
+const MAIN = [
+  { to: '/', icon: Sunrise, label: 'Today' },
+  { to: '/monthly', icon: CalendarDays, label: 'Calendar' },
+  { to: '/progress', icon: TrendingUp, label: 'Progress' },
+  { to: '/manage', icon: SquarePen, label: 'Habits' }
+];
+const EXTRA = [
   { to: '/coach', icon: Sparkles, label: 'Coach' },
   { to: '/notes', icon: NotebookPen, label: 'Notes' },
   { to: '/profiles', icon: Layers, label: 'Profiles' },
@@ -18,33 +20,46 @@ const LINKS = [
 
 export default function NavBar() {
   const { user, profile, isAdmin } = useAuth();
+  const { pathname } = useLocation();
   const [showProfile, setShowProfile] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  useEffect(() => {
+    if (!showMore) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setShowMore(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showMore]);
   if (!user) return null;
 
   const name = profile?.display_name || user.displayName || user.email?.split('@')[0] || 'You';
   const photo = profile?.photoURL || user.photoURL;
+  const extra = EXTRA.filter(l => !l.admin || isAdmin);
+  const at = Math.max(0, [...MAIN, ...extra].findIndex(l => l.to === pathname));
+  const link = ({ to, icon: Icon, label }) => (
+    <NavLink key={to} to={to} end className="dock-link" onClick={() => setShowMore(false)}>
+      <Icon size={23} aria-hidden="true" /><span>{label}</span>
+    </NavLink>
+  );
 
   return (
     <>
-      <nav className="navbar" aria-label="Main">
-        <div className="nav-brand">Habit Mastery</div>
-        <div className={`nav-links${showMore ? ' show-more' : ''}`}>
-          {LINKS.filter(l => !l.admin || isAdmin).map(({ to, icon: Icon, label, main }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={`nav-link${main ? '' : ' nav-extra'}`} onClick={() => setShowMore(false)}>
-              <Icon size={20} aria-hidden="true" /><span>{label}</span>
-            </NavLink>
-          ))}
-          <button type="button" className="nav-link nav-more" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
-            <Menu size={20} aria-hidden="true" /><span>More</span>
+      <nav className="dock" aria-label="Main">
+        <div className="dock-links">
+          <i className="dock-sun" style={{ '--i': at, '--p': Math.min(at, 4) }} aria-hidden="true" />
+          {MAIN.map(link)}
+          <button type="button" className={`dock-link dock-more${at > 3 ? ' active' : ''}`} aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+            <Ellipsis size={23} aria-hidden="true" /><span>More</span>
           </button>
-          <button type="button" className="nav-profile nav-extra" onClick={() => { setShowMore(false); setShowProfile(true); }}>
-            <span className="nav-avatar">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : name[0].toUpperCase()}</span>
-            <span className="nav-profile-name">{name}</span>
-          </button>
+          <div className={`dock-extras${showMore ? ' open' : ''}`}>
+            {extra.map(link)}
+            <button type="button" className="dock-link dock-me" onClick={() => { setShowMore(false); setShowProfile(true); }}>
+              <span className="avatar">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : name[0].toUpperCase()}</span>
+              <span className="dock-name">{name}</span>
+            </button>
+          </div>
         </div>
       </nav>
-      {showMore && <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setShowMore(false)} />}
+      {showMore && <button type="button" className="dock-shade" aria-label="Close menu" onClick={() => setShowMore(false)} />}
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
     </>
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Glyph from './Glyph';
 import { DEFAULT_HABITS } from '../constants/habitPresets';
 
 /** Pick from suggestions or type your own. value: [{ name, icon, color }]; onChange: a state setter */
@@ -16,7 +17,7 @@ export default function HabitPicker({ value, onChange }) {
   return (
     <div className="habit-picker">
       <div className="chips">
-        {[...DEFAULT_HABITS, ...custom].map(h => <button key={h.name} type="button" className="chip" aria-pressed={has(h.name)} onClick={() => toggle(h)}>{h.icon} {h.name}</button>)}
+        {[...DEFAULT_HABITS, ...custom].map(h => <button key={h.name} type="button" className="chip with-glyph" aria-pressed={has(h.name)} onClick={() => toggle(h)}><Glyph habit={{ name: h.name, icon: h.icon }} little />{h.name}</button>)}
       </div>
       <div className="row">
         <input className="field grow" value={text} maxLength={100} onChange={e => setText(e.target.value)} placeholder="Or type your own" aria-label="Your own habit" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />

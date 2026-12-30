@@ -1,7 +1,7 @@
 // Service Worker for Habit Mastery
 // Handles offline caching strategy and push notifications
 
-const CACHE_NAME = 'habit-mastery-cache-v3';
+const CACHE_NAME = 'habit-mastery-cache-v4';
 const OFFLINE_URL = '/index.html';
 const STATIC_ASSETS = [
   '/',

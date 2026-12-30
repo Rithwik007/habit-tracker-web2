@@ -4,8 +4,8 @@
   "description": "Flexible schedules, honest streaks, offline check-ins",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f1117",
-  "theme_color": "#0f1117",
+  "background_color": "#0d2329",
+  "theme_color": "#0d2329",
   "icons": [
     {
       "src": "/icon-192.png",

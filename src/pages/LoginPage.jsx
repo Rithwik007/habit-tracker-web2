@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import Gate from '../components/Gate';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PasswordField from '../components/PasswordField';
@@ -27,8 +28,7 @@ export default function LoginPage() {
     : addToast('Type your email address first', 'error'));
 
   return (
-    <div className="auth-card">
-      <h1 className="auth-title">Habit Mastery</h1>
+    <Gate title="Sign in">
       <form className="auth-form" onSubmit={e => { e.preventDefault(); run(() => signIn(email, password)); }}>
         <label>Email<input className="field" type="email" name="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <PasswordField label="Password" name="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
@@ -36,6 +36,6 @@ export default function LoginPage() {
       </form>
       <button type="button" className="google-btn" disabled={busy} onClick={() => run(signInWithGoogle)}>Continue with Google</button>
       <p className="auth-footer"><button type="button" className="link-btn" disabled={busy} onClick={forgot}>Forgot password?</button><Link to="/register">Create an account</Link></p>
-    </div>
+    </Gate>
   );
 }

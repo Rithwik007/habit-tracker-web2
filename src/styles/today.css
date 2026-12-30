@@ -1,0 +1,92 @@
+/* Today */
+.today-page { padding-top: 22px; animation: none; }
+.today-week { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 36px; }
+.today-week .week { flex: 1 1 300px; }
+.perfect-run { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.perfect-run b { font: 800 2.6rem/1 var(--title); color: var(--sun); }
+.theme-gold .perfect-run b { color: var(--accent); }
+
+/* A habit is a tile that fills with its colour */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); grid-auto-flow: dense; gap: 14px; }
+.tile { --x: 85%; --y: 85%; position: relative; isolation: isolate; min-height: 172px; border-radius: var(--r); overflow: hidden; background: color-mix(in oklab, var(--hue) 9%, var(--card)); transition: transform 0.35s var(--spring); animation: enter 0.5s calc(min(var(--n), 12) * 35ms) both var(--glide); }
+.tile:has(.tile-hit:active) { transform: scale(0.955); transition-duration: 0.08s; }
+.tile-flood { position: absolute; inset: 0; z-index: -1; background: var(--hue); clip-path: circle(0% at var(--x) var(--y)); transition: clip-path 0.55s var(--glide); }
+.tile.completed .tile-flood { clip-path: circle(150% at var(--x) var(--y)); }
+.tile-level { position: absolute; inset: 0; z-index: -1; background: color-mix(in oklab, var(--hue) 34%, var(--card)); border-right: 4px solid var(--hue); transform: translateX(calc((var(--level) - 1) * 100% - 4px * (1 - min(var(--level) * 1000, 1)))); transition: transform 0.7s var(--glide); }
+.tile-hit { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: inherit; padding: 17px 17px 16px; text-align: left; border-radius: var(--r); }
+.tile-hit:focus-visible { outline-offset: -5px; }
+.tile .glyph { transition: background 0.4s, transform 0.4s var(--spring); }
+.tile-name { margin: auto 38px 0 0; padding-top: 14px; font: 700 1.2rem/1.16 var(--title); overflow-wrap: anywhere; text-wrap: balance; }
+.tile-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 24px; margin: 5px 38px 0 0; font-size: 0.92rem; font-weight: 600; color: var(--dim); }
+.tile-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.tile-streak { color: var(--hue); }
+.theme-gold .tile-streak { color: var(--ink); }
+.tile-freeze { color: var(--ice); }
+.tile-tick { position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid color-mix(in oklab, var(--hue) 62%, var(--card)); transition: background 0.2s 0.1s, border-color 0.2s; }
+.theme-gold .tile-tick { border-color: color-mix(in oklab, var(--hue) 60%, #000); }
+.tile-tick path { stroke-dasharray: 26; stroke-dashoffset: 26; opacity: 0; transition: stroke-dashoffset 0.35s 0.18s var(--glide), opacity 0.05s 0.18s; }
+.tile :is(.tile-name, .tile-meta, .tile-streak, .tile-freeze) { transition: color 0.2s 0.14s; }
+.tile.completed, .tile.completed :is(.tile-meta, .tile-streak, .tile-freeze, .tile-skip, kbd) { color: var(--tile-ink); }
+.tile.completed .glyph { background: rgb(255 255 255 / 42%); }
+.tile.completed .tile-tick { background: var(--tile-ink); border-color: var(--tile-ink); color: var(--hue); }
+.tile.completed .tile-tick path { stroke-dashoffset: 0; opacity: 1; }
+.tile-skip { position: absolute; top: 14px; right: 10px; color: var(--dim); }
+.tile.completed .tile-skip:hover { background: rgb(255 255 255 / 35%); }
+.tile kbd { position: absolute; top: 25px; right: 58px; display: none; min-width: 24px; text-align: center; color: var(--dim); font: 600 0.85rem/24px var(--text); }
+@media (hover: hover) and (min-width: 1000px) { .tile:hover kbd { display: block; } .tile:not(.completed, .skipped):hover .glyph { transform: rotate(-10deg) scale(1.1); } }
+.tile.skipped { background: repeating-linear-gradient(-45deg, var(--card) 0 10px, color-mix(in oklab, var(--card) 60%, var(--bg)) 10px 20px); }
+.tile.skipped .glyph { background: var(--card-2); color: var(--dim); }
+.tile.skipped :is(.tile-name, .tile-meta) { color: var(--dim); }
+.tile.skipped .tile-tick { display: none; }
+.tile.skipped .tile-skip { background: var(--card-2); color: var(--ink); }
+.tile.measured { grid-column: span 2; display: flex; flex-direction: column; }
+.tile.measured .tile-hit { flex: 1; min-height: 0; padding-bottom: 6px; }
+.tile.measured .tile-tick { bottom: auto; top: 76px; }
+.tile-amount { display: flex; align-items: center; gap: 10px; padding: 6px 17px 16px; }
+.tile-amount button { display: inline-flex; align-items: center; min-height: 46px; padding: 6px 20px; border-radius: 99px; background: var(--hue); color: var(--tile-ink); font-weight: 700; white-space: nowrap; transition: transform 0.25s var(--spring); }
+.tile-amount button:active { transform: scale(0.92); }
+.tile-amount input { width: 104px; min-height: 46px; padding: 6px 14px; border: 0; border-radius: var(--r-s); background: var(--bg); color: var(--ink); }
+.tile.completed .tile-amount button { background: var(--tile-ink); color: var(--hue); }
+.tile.completed .tile-amount input { background: rgb(255 255 255 / 55%); color: var(--tile-ink); }
+.tile.completed .tile-amount input::placeholder { color: var(--tile-ink); }
+
+/* The moment of finishing: rays leave the tick */
+.just-done .glyph { animation: hop 0.55s var(--spring); }
+@keyframes hop { 40% { transform: translateY(-9px) rotate(-14deg) scale(1.16); } }
+.just-done .tile-tick::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; animation: burst 0.6s ease-out forwards;
+  background: repeating-conic-gradient(var(--tile-ink) 0 9deg, transparent 9deg 45deg); mask: radial-gradient(circle, transparent 58%, #000 60%); }
+@keyframes burst { from { transform: scale(0.8); } to { transform: scale(2.1) rotate(20deg); opacity: 0; } }
+
+.coach-link { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 14px 24px 14px 16px; border-radius: 99px; background: var(--card); color: var(--ink); font-weight: 600; text-decoration: none; transition: transform 0.3s var(--spring), background 0.2s; }
+.coach-link:hover { transform: translateY(-3px); background: var(--card-2); }
+.coach-link > svg { flex: none; margin-left: auto; }
+
+.fresh-start { background: var(--sun); color: var(--on-sun); }
+.fresh-start .muted, .fresh-start .link-btn { color: inherit; }
+.fresh-start h2 { font-size: 2rem; }
+.fresh-start .chip { background: rgb(255 255 255 / 45%); color: var(--on-sun); }
+.fresh-start .chip[aria-pressed='true'] { background: var(--on-sun); color: #fff; }
+.fresh-start .add-btn { background: var(--on-sun); color: #fff; }
+
+/* Celebration: the sun fills the sky */
+.celebration { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.celebration::before { content: ''; position: absolute; inset: 0; background: var(--day-1); opacity: 0.84; animation: appear 0.3s; }
+.rays { position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax; background: repeating-conic-gradient(var(--sun) 0 8deg, transparent 8deg 20deg); opacity: 0.28; animation: turn 40s linear infinite, appear 0.6s; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.celebration-card { pointer-events: auto; position: relative; display: grid; place-content: center; justify-items: center; gap: 8px; width: min(84vw, 380px); aspect-ratio: 1; padding: 44px; border-radius: 50%; background: var(--sun); color: var(--on-sun); text-align: center; font-weight: 600; line-height: 1.35; box-shadow: 0 0 0 22px color-mix(in srgb, var(--sun) 35%, transparent), 0 0 0 52px color-mix(in srgb, var(--sun) 18%, transparent); animation: sunup 0.8s var(--spring); }
+@keyframes sunup { from { transform: translateY(80vh) scale(0.7); } }
+.celebration-card strong { font: 800 1.65rem/1.08 var(--title); overflow-wrap: anywhere; }
+.medal { font: 800 5.4rem/0.86 var(--title); letter-spacing: -0.04em; }
+.confetti i { position: absolute; top: -24px; left: var(--x); width: 12px; height: 12px; border-radius: 50%; opacity: 0; animation: fall 2.8s var(--delay) ease-in; }
+.confetti i:nth-child(3n) { height: 20px; border-radius: 3px; }
+@keyframes fall { 0%, 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), 106vh) rotate(var(--spin)); } }
+
+@media (max-width: 800px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .tile { min-height: 158px; }
+  .tile-hit { padding: 14px 14px 14px; }
+  .tile-name { font-size: 1.1rem; margin-right: 30px; }
+  .tile-meta { margin-right: 42px; }
+  .tile-tick { right: 13px; bottom: 13px; }
+  .tile-skip { top: 11px; right: 6px; }
+}

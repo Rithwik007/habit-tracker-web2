@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import SyncStatus from './components/SyncStatus';
@@ -20,12 +20,13 @@ const signedIn = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
 
 export default function App() {
   const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]); // braces matter: newer browsers return a promise here
   const isAuthPage = ['/login', '/register', '/setup'].includes(pathname);
 
   return (
     <div className="layout">
       {!isAuthPage && <NavBar />}
-      <main className={isAuthPage ? 'auth-main-content' : 'main-content'}>
+      <main className={isAuthPage ? undefined : 'main-content'}>
         <SyncStatus />
         <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
           <Routes>

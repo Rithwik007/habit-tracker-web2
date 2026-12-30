@@ -60,17 +60,17 @@ export default function AdminPage() {
   return (
     <div className="page narrow">
       <h1 className="page-title">Admin <span className="badge">{accounts.length} users</span></h1>
-      <ul className="plain-list">
+      <ul className="shelf">
         {accounts.map(a => (
-          <li key={a._id} className="card">
-            <div className="manage-row">
-              <button type="button" className="account-btn grow" aria-expanded={open === a.firebaseId} onClick={() => toggle(a.firebaseId)}>
+          <li key={a._id} className="shelf-item">
+            <div className="shelf-head">
+              <button type="button" className="grow" style={{ textAlign: 'left', display: 'block' }} aria-expanded={open === a.firebaseId} onClick={() => toggle(a.firebaseId)}>
                 <strong>{a.display_name || 'No name'}{a.firebaseId === user.uid && ' (you)'}</strong>
-                <span className="muted small">{a.email} · joined {new Date(a.createdAt).toLocaleDateString()}</span>
+                <br /><span className="muted small">{a.email} · joined {new Date(a.createdAt).toLocaleDateString()}</span>
               </button>
               {a.firebaseId !== user.uid && <button type="button" className="icon-btn danger" aria-label={`Delete ${a.email}`} onClick={() => remove(a)}><Trash2 size={18} /></button>}
             </div>
-            {open === a.firebaseId && (habits[a.firebaseId] ? <Activity account={a} habits={habits[a.firebaseId]} /> : <p className="muted">Loading…</p>)}
+            {open === a.firebaseId && <div className="shelf-body">{habits[a.firebaseId] ? <Activity account={a} habits={habits[a.firebaseId]} /> : <p className="muted">Loading…</p>}</div>}
           </li>
         ))}
       </ul>

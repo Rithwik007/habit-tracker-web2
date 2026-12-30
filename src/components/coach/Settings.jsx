@@ -53,7 +53,7 @@ export default function Settings({ ai, onChange }) {
         <label className="check-label"><input type="radio" name="autonomy" checked={connected.autonomy === 'ask'} onChange={() => save({ autonomy: 'ask' })} /><span>Ask me about everything</span></label>
       </fieldset>
       <p className="muted small">It can never delete anything.</p>
-      <label className="check-label"><input type="checkbox" disabled={busy} checked={connected.weeklyReview} onChange={e => save({ weeklyReview: e.target.checked })} />Write a review every Sunday evening</label>
+      <label className="check-label switch-row">Write a review every Sunday evening<input type="checkbox" role="switch" disabled={busy} checked={connected.weeklyReview} onChange={e => save({ weeklyReview: e.target.checked })} /></label>
       <label className="inline-label">Most AI requests per day
         <select className="field" disabled={busy} value={connected.dailyLimit} onChange={e => save({ dailyLimit: Number(e.target.value) })}>{[...new Set([10, 25, 50, 100, 200, connected.dailyLimit])].sort((a, b) => a - b).map(n => <option key={n}>{n}</option>)}</select>
       </label>

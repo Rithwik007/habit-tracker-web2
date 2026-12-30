@@ -30,7 +30,7 @@ export default function Ask({ onUsed }) {
   };
 
   return (
-    <section className="card chat">
+    <section className="chat stack">
       {messages.length === 0 && (
         <div className="chat-empty">
           <p>Tell me what you did, or what you want to change. For example, “gym done, drank 1.5 litres”.</p>
@@ -61,7 +61,7 @@ export default function Ask({ onUsed }) {
       </ol>
       {busy && <Thinking />}
       {problem && <p className="notice" role="alert">{problem}</p>}
-      <div ref={end} />
+      <div ref={end} className="chat-end" />
       <form className="chat-input" onSubmit={e => { e.preventDefault(); send(draft); }}>
         <input className="field" value={draft} maxLength={1500} onChange={e => setDraft(e.target.value)} placeholder="Message your coach" aria-label="Message your coach" enterKeyHint="send" />
         <button type="submit" className="add-btn" aria-label="Send" disabled={busy || !draft.trim()}><ArrowUp size={20} /></button>

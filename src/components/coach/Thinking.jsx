@@ -1,3 +1,5 @@
+import Orb from '../Orb';
+
 export default function Thinking({ children = 'Thinking…' }) {
-  return <p className="thinking" role="status"><span aria-hidden="true"><i /><i /><i /></span>{children}</p>;
+  return <p className="thinking" role="status"><Orb busy />{children}</p>;
 }

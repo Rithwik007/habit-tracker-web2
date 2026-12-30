@@ -43,21 +43,21 @@ export default function NotesPage() {
     <div className="page">
       <h1 className="page-title">Notes</h1>
       <div className="notes-layout">
-        <section className="card">
+        <section className="card paper">
           <div className="card-header">
             <h2>{long(date)}</h2>
             <input type="date" className="field" aria-label="Date" value={date} onChange={e => e.target.value && setDate(e.target.value)} />
           </div>
-          <textarea className="field note-area" aria-label="Note" maxLength={20000} value={content} onChange={e => setDrafts(d => ({ ...d, [date]: e.target.value }))} placeholder="How did it go? What got in the way?" />
+          <textarea className="note-area" aria-label="Note" maxLength={20000} value={content} onChange={e => setDrafts(d => ({ ...d, [date]: e.target.value }))} placeholder="How did it go? What got in the way?" />
           <div className="row">
             <button type="button" className="add-btn" onClick={save} disabled={!changed || !content.trim()}>{changed || !saved ? 'Save note' : 'Saved'}</button>
-            {saved && <button type="button" className="icon-btn" aria-label="Delete note" onClick={remove}><Trash2 size={18} /></button>}
+            {saved && <button type="button" className="icon-btn" aria-label="Delete note" onClick={remove}><Trash2 size={20} /></button>}
           </div>
         </section>
         <section className="card">
           <h2>Past notes</h2>
           {notes.length === 0 && <p className="muted">{loading ? 'Loading…' : 'Your notes will appear here.'}</p>}
-          <ul className="plain-list note-list">
+          <ul className="note-list">
             {notes.map(n => (
               <li key={n.date}><button type="button" aria-pressed={n.date === date} onClick={() => setDate(n.date)}><strong>{long(n.date)}{drafts[n.date] !== undefined && ' (unsaved)'}</strong><span>{n.content}</span></button></li>
             ))}

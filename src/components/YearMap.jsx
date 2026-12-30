@@ -3,10 +3,11 @@ import { useData } from '../context/DataContext';
 import useScrollTo from '../hooks/useScrollTo';
 import { addDays, dayOfWeek, prepare, scoreDay } from '../../shared/habitLogic';
 
-const level = (rate) => (rate === 0 ? 0 : Math.min(4, 1 + Math.floor(rate * 4 - 1e-9)));
+/** Five steps read more easily than a smooth ramp. */
+const step = (rate) => (rate === 0 ? 0 : 0.25 + 0.25 * Math.min(3, Math.floor(rate * 4 - 1e-9)));
 
-/** The year at a glance: one square per day, brighter for a more complete day. */
-export default function LeetCodeGraph() {
+/** The year at a glance: one small sun per day, brighter for a more complete day. */
+export default function YearMap() {
   const { allHabits, profiles, ctx, today } = useData();
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
@@ -41,21 +42,24 @@ export default function LeetCodeGraph() {
           {Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i).map(y => <option key={y}>{y}</option>)}
         </select>
       </div>
-      <div ref={scroller} className="scroll-x heatmap" onMouseLeave={() => setHovered(null)}>
+      <div ref={scroller} className="scroll-x year-map" onMouseLeave={() => setHovered(null)}>
         {months.map(({ name, offset, cells }) => (
-          <div key={name} className="heatmap-month">
-            <div className="heatmap-cells">
+          <div key={name} className="year-month">
+            <div className="year-cells">
               {cells.map((cell, i) => (
-                <span key={cell.day} title={describe(cell)} onMouseEnter={() => setHovered(cell)}
-                  style={i === 0 ? { gridRowStart: offset + 1 } : undefined}
-                  className={`heatmap-cell ${cell.day === today ? 'now ' : ''}${cell.day > today ? 'future' : cell.score ? `level-${level(cell.score.rate)}` : 'none'}`} />
+                <i key={cell.day} title={describe(cell)} onMouseEnter={() => setHovered(cell)} onClick={() => setHovered(cell)}
+                  style={{ '--v': cell.score ? step(cell.score.rate) : 0, ...(i === 0 ? { gridRowStart: offset + 1 } : {}) }}
+                  className={`${cell.day === today ? 'now ' : ''}${cell.score ? '' : 'none'}`} />
               ))}
             </div>
-            <span className="heatmap-label">{name}</span>
+            {name}
           </div>
         ))}
       </div>
-      <p className="muted small" aria-live="off">{hovered ? describe(hovered) : 'Brighter squares are more complete days.'}</p>
+      <div className="row spread muted small">
+        <span>{hovered ? describe(hovered) : 'Tap a day to see how it went.'}</span>
+        <span className="year-scale">None{[0, 0.25, 0.5, 0.75, 1].map(v => <i key={v} style={{ '--v': v }} />)}All</span>
+      </div>
     </section>
   );
 }

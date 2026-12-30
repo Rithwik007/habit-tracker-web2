@@ -50,7 +50,7 @@ export default function Plan({ onUsed }) {
       {plan && !busy && (
         <>
           <p>{plan.message}</p>
-          <ul className="plain-list plan-list">
+          <ul className="plan-list">
             {plan.habits.map(h => (
               <li key={h.id} className={h.on ? 'on' : ''}>
                 {editing === h.id ? (
@@ -58,7 +58,7 @@ export default function Plan({ onUsed }) {
                 ) : (
                   <>
                     <label className="check-label"><input type="checkbox" checked={h.on} onChange={() => change(h.id, { on: !h.on })} />
-                      <span><strong>{h.fields.icon} {h.fields.name}</strong><span className="muted small">{describe(h.fields)}</span><span className="small">{h.why}</span></span>
+                      <span><strong>{h.fields.name}</strong><span className="muted small">{describe(h.fields)}</span><span className="small">{h.why}</span></span>
                     </label>
                     <button type="button" className="icon-btn" aria-label={`Edit ${h.fields.name}`} onClick={() => setEditing(h.id)}><Pencil size={18} /></button>
                   </>

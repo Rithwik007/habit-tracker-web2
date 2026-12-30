@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import Gate from '../components/Gate';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PasswordField from '../components/PasswordField';
@@ -28,16 +29,14 @@ export default function RegisterPage() {
 
   if (sent) {
     return (
-      <div className="auth-card">
-        <h1 className="auth-title">Check your email</h1>
+      <Gate title="Check your email">
         <p>We sent a link to <strong>{email}</strong>. Open it, then sign in. It may be in your spam folder.</p>
         <Link className="add-btn" to="/login">Go to sign in</Link>
-      </div>
+      </Gate>
     );
   }
   return (
-    <div className="auth-card">
-      <h1 className="auth-title">Create your account</h1>
+    <Gate title="Create your account">
       <form className="auth-form" onSubmit={submit}>
         <label>Email<input className="field" type="email" name="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <PasswordField label="Password" name="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} />
@@ -45,6 +44,6 @@ export default function RegisterPage() {
         <button type="submit" className="add-btn" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
       </form>
       <p className="auth-footer"><Link to="/login">I already have an account</Link></p>
-    </div>
+    </Gate>
   );
 }

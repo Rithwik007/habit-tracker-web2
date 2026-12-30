@@ -55,15 +55,15 @@ export default function ProfileModal({ onClose }) {
       <form onSubmit={save}>
         <div className="card-header"><h2>Your account</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={20} /></button></div>
         <label className="photo-picker">
-          <span className="nav-avatar large">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : (name || user.email || 'U')[0].toUpperCase()}</span>
+          <span className="avatar large">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : (name || user.email || 'U')[0].toUpperCase()}</span>
           <span>Change photo</span>
           <input type="file" accept="image/*" onChange={pickPhoto} />
         </label>
         <label>Name<input className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
         <p className="muted small">Signed in as {user.email}</p>
         <fieldset>
-          <legend>Theme</legend>
-          <div className="chips">{THEMES.map(t => <button key={t.id} type="button" className="chip" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}><span className="swatch" style={{ background: t.color }} />{t.name}</button>)}</div>
+          <legend>Your sky</legend>
+          <div className="skies">{THEMES.map(t => <button key={t.id} type="button" className="sky-pick" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}><span style={{ background: t.sky, '--c-sun': t.sun, '--c-ground': t.ground }} /><span>{t.name}</span></button>)}</div>
         </fieldset>
         <button type="submit" className="add-btn" disabled={busy}>{busy ? 'One moment…' : 'Save'}</button>
         <div className="row spread">

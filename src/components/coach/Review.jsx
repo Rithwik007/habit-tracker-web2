@@ -40,7 +40,7 @@ export default function Review({ weekly, onUsed, onLighten }) {
     <>
       <section className="card">
         <div className="card-header"><h2>{latest ? latest.headline : 'Your week in review'}</h2>{latest && <span className="badge">{latest.done} of {latest.expected} done</span>}</div>
-        {latest ? <><p className="muted small">{long(latest.day)}</p><p>{latest.text}</p></> : !loading && <p className="muted">A short, honest look at your last seven days, with one change worth making.</p>}
+        {latest ? <><p className="muted">{long(latest.day)}</p><p className="review-line">{latest.text}</p></> : !loading && <p className="muted">A short, honest look at your last seven days, with one change worth making.</p>}
         {overloaded && (
           <div className="suggestion">
             <strong>Start again with a shorter list</strong>
@@ -59,7 +59,7 @@ export default function Review({ weekly, onUsed, onLighten }) {
         <p className="muted small">{weekly ? 'A new one is written every Sunday evening.' : 'Sunday reviews are off. You can turn them on in Settings.'}</p>
       </section>
       {older.length > 0 && (
-        <details className="card fold"><summary>Earlier reviews</summary><ul className="plain-list">{older.map(r => <li key={r.day} className="streak-row"><strong>{r.headline}</strong><span className="muted small">{long(r.day)} · {r.done} of {r.expected} done</span><p>{r.text}</p></li>)}</ul></details>
+        <details className="card fold"><summary>Earlier reviews</summary><ul className="review-past">{older.map(r => <li key={r.day}><strong>{r.headline}</strong><span className="muted small">{long(r.day)} · {r.done} of {r.expected} done</span><p>{r.text}</p></li>)}</ul></details>
       )}
     </>
   );

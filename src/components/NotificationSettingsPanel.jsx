@@ -1,3 +1,5 @@
+import Glyph from './Glyph';
+import { hueOf } from '../habitLook';
 import { useNotification } from '../context/NotificationContext';
 import { useData } from '../context/DataContext';
 
@@ -11,15 +13,14 @@ export default function NotificationSettingsPanel() {
     updateHabit(habit._id, { reminderEnabled: !habit.reminderEnabled });
   };
   return (
-    <section className="card">
-      <h2>Reminders</h2>
+    <section className="stack">
       {!isSupported && <p className="notice">This browser cannot show notifications. On an iPhone, add the app to your Home Screen first.</p>}
       {isSupported && permission === 'denied' && <p className="notice">Notifications are blocked. Allow them in your browser settings to get reminders.</p>}
-      <p className="muted small">Sent in your own timezone, and only while a habit is still open.</p>
-      <ul className="plain-list">
+      <p className="muted">Sent in your own timezone, and only while a habit is still open.</p>
+      <ul className="shelf">
         {habits.map(habit => (
-          <li key={habit._id} className="reminder-row">
-            <label className="check-label grow"><input type="checkbox" checked={!!habit.reminderEnabled} disabled={!isSupported} onChange={() => toggleHabit(habit)} />{habit.name}</label>
+          <li key={habit._id} className={`shelf-item reminder ${hueOf(habit)}`}>
+            <label className="check-label"><span><Glyph habit={habit} little />{habit.name}</span><input type="checkbox" role="switch" checked={!!habit.reminderEnabled} disabled={!isSupported} onChange={() => toggleHabit(habit)} /></label>
             {habit.reminderEnabled && (
               <div className="row">
                 <input key={habit.reminderTime} type="time" className="field" aria-label={`Reminder time for ${habit.name}`} defaultValue={habit.reminderTime || '08:00'} onBlur={e => e.target.value && e.target.value !== habit.reminderTime && updateHabit(habit._id, { reminderTime: e.target.value })} />

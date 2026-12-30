@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
-import HabitRow from '../components/HabitRow';
+import HabitTile from '../components/HabitTile';
+import Orb from '../components/Orb';
+import Sky from '../components/Sky';
 import Celebration from '../components/Celebration';
 import FreshStart from '../components/FreshStart';
 import WeekStrip from '../components/WeekStrip';
@@ -75,7 +77,7 @@ export default function HomePage() {
     const earned = rewardFor(habits, habit, entry, ctx);
     if (entry && entry.status !== 'skipped') navigator.vibrate?.(earned ? [15, 60, 30] : 10);
     if (earned && firstTime(earned.id)) setReward(earned);
-    // Checking off needs no message: the row shows it, and a second tap undoes it
+    // Checking off needs no message: the tile shows it, and a second tap undoes it
     if (entry?.status === 'skipped') addToast(`Skipped ${habit.name}`, 'success', { label: 'Undo', run: undo });
     else if (!entry && previous) addToast(`Cleared ${habit.name}`, 'success', { label: 'Undo', run: undo });
   }, [checkIn, today, addToast, habits, ctx]);
@@ -95,46 +97,50 @@ export default function HomePage() {
   }, [rows, set]);
 
   const name = profile.display_name || user.email?.split('@')[0];
+  const rate = score?.rate ?? 0;
   return (
-    <div className="page narrow">
-      <header className="today-header">
-        <p className="muted">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1 className="page-title">{greeting()}, {name}</h1>
-        {score && (
-          <>
+    <>
+      <Sky rise={habitsLoading ? 0 : score ? rate : 0.5}>
+        <p className="sky-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h1>{greeting()}, {name}</h1>
+        {score && <p className="sky-count"><b key={score.completed} className="tick">{score.completed}</b>of {score.total} done</p>}
+        {score && <p className="sky-message" aria-live="polite">{comingBack ? 'Good to see you again.' : message}</p>}
+      </Sky>
+
+      <div className="page today-page">
+        {habits.length > 0 && (
+          <div className="today-week">
             <WeekStrip habits={habits} ctx={ctx} />
-            <progress className="day-progress" max="1" value={score.rate} aria-label={`${score.completed} of ${score.total} done today`} />
-            <p className="day-summary" aria-live="polite">{comingBack ? 'Good to see you again.' : message}{perfect > 1 && <span className="badge">{perfect} perfect days</span>}</p>
-          </>
-        )}
-      </header>
-
-      {comingBack && !habitsLoading && <FreshStart habits={habits} onApply={startFresh} onDismiss={keepAll} />}
-      {habitsLoading ? (
-        <ul className="plain-list" aria-label="Loading habits">{[1, 2, 3, 4].map(i => <li key={i} className="skeleton-row" />)}</ul>
-      ) : habitsFailed ? (
-        <div className="card empty-state"><p>We could not load your habits.</p><button type="button" className="add-btn" onClick={refreshHabits}>Try again</button></div>
-      ) : habits.length === 0 ? (
-        <div className="card empty-state"><p>No habits yet. Start with one small thing.</p><Link className="add-btn" to="/manage">Add a habit</Link></div>
-      ) : rows.length === 0 ? (
-        <div className="card empty-state"><p>Nothing scheduled today. Enjoy the rest.</p></div>
-      ) : (
-        <ul className="plain-list habit-list">
-          {rows.map((row, i) => <HabitRow key={row.habit._id} {...row} shortcut={i < 9 ? i + 1 : null} onSet={set} />)}
-        </ul>
-      )}
-
-      {connected && <Link className="coach-link" to="/coach"><Sparkles size={18} aria-hidden="true" />Tell your coach what you did, or ask for a change</Link>}
-      {forgotten.length > 0 && !habitsLoading && (
-        <details className="card fold">
-          <summary>Forgot to log yesterday?</summary>
-          <p className="muted small">Tap anything you did do. Your streak will catch up.</p>
-          <div className="chips">
-            {forgotten.map(h => <button key={h._id} type="button" className="chip" onClick={() => checkIn(h, addDays(today, -1), { value: h.tracksValue ? h.valueTarget || 1 : 1 })}>{h.name}</button>)}
+            {perfect > 1 && <p className="perfect-run"><b>{perfect}</b>perfect days<br />in a row</p>}
           </div>
-        </details>
-      )}
+        )}
+        {comingBack && !habitsLoading && <FreshStart habits={habits} onApply={startFresh} onDismiss={keepAll} />}
+        {habitsLoading ? (
+          <ul className="tiles" aria-label="Loading habits">{[1, 2, 3, 4, 5, 6].map(i => <li key={i} className="skeleton-row" />)}</ul>
+        ) : habitsFailed ? (
+          <div className="card empty-state"><p>We could not load your habits.</p><button type="button" className="add-btn" onClick={refreshHabits}>Try again</button></div>
+        ) : habits.length === 0 ? (
+          <div className="card empty-state"><h2>Your sky is clear</h2><p>Start with one small thing. The sun rises as you do it.</p><Link className="add-btn" to="/manage">Add a habit</Link></div>
+        ) : rows.length === 0 ? (
+          <div className="card empty-state"><h2>Nothing scheduled today</h2><p>Enjoy the rest.</p></div>
+        ) : (
+          <ul className="tiles">
+            {rows.map((row, i) => <HabitTile key={row.habit._id} {...row} index={i} shortcut={i < 9 ? i + 1 : null} onSet={set} />)}
+          </ul>
+        )}
+
+        {connected && <Link className="coach-link" to="/coach"><Orb />Tell your coach what you did, or ask for a change<ArrowRight size={22} aria-hidden="true" /></Link>}
+        {forgotten.length > 0 && !habitsLoading && (
+          <details className="card fold">
+            <summary>Forgot to log yesterday?</summary>
+            <p className="muted">Tap anything you did do. Your streak will catch up.</p>
+            <div className="chips">
+              {forgotten.map(h => <button key={h._id} type="button" className="chip" onClick={() => checkIn(h, addDays(today, -1), { value: h.tracksValue ? h.valueTarget || 1 : 1 })}>{h.name}</button>)}
+            </div>
+          </details>
+        )}
+      </div>
       {reward && <Celebration key={reward.id} reward={reward} onDone={endReward} />}
-    </div>
+    </>
   );
 }

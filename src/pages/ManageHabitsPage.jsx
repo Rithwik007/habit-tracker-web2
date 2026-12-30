@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import Glyph from '../components/Glyph';
 import HabitForm from '../components/HabitForm';
 import NotificationSettingsPanel from '../components/NotificationSettingsPanel';
+import { hueOf } from '../habitLook';
 import { describeRule } from '../../shared/habitLogic';
 
 export default function ManageHabitsPage() {
   const { habits, archivedHabits, habitsLoading, createHabit, updateHabit, setArchived, deleteHabit, reorderHabits } = useData();
   const { addToast } = useToast();
   const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [openId, setOpenId] = useState(null);
+  const [view, setView] = useState('habits');
 
   if (habitsLoading) return <div className="page-loading" role="status">Loading…</div>;
 
@@ -19,7 +22,7 @@ export default function ManageHabitsPage() {
     if (await createHabit(fields)) addToast(`Added ${fields.name}`);
   };
   const save = async (id, fields) => {
-    setEditingId(null);
+    setOpenId(null);
     if (await updateHabit(id, fields)) addToast('Saved');
   };
   const archive = async (habit) => {
@@ -36,50 +39,57 @@ export default function ManageHabitsPage() {
 
   return (
     <div className="page narrow">
-      <div className="card-header">
+      <div className="page-head">
         <h1 className="page-title">Habits</h1>
-        {!adding && <button type="button" className="add-btn" onClick={() => setAdding(true)}><Plus size={18} /> New habit</button>}
+        {!adding && <button type="button" className="add-btn" onClick={() => { setView('habits'); setAdding(true); }}><Plus size={20} strokeWidth={3} />New habit</button>}
       </div>
-      {adding && <section className="card"><h2>New habit</h2><HabitForm submitLabel="Add habit" onSubmit={add} onCancel={() => setAdding(false)} /></section>}
+      <div className="tabs">{[['habits', `Active ${habits.length}`], ['reminders', 'Reminders'], ['paused', `Paused ${archivedHabits.length}`]].map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</div>
 
-      <section className="card">
-        {habits.length === 0 && <p className="muted">No habits yet.</p>}
-        <ul className="plain-list">
-          {habits.map((habit, i) => (
-            <li key={habit._id} className="manage-row">
-              {editingId === habit._id ? (
-                <HabitForm habit={habit} submitLabel="Save" onSubmit={f => save(habit._id, f)} onCancel={() => setEditingId(null)} />
-              ) : (
-                <>
-                  <div className="grow"><strong>{habit.name}</strong><p className="muted small">{describeRule(habit.frequency)}{habit.tracksValue && habit.valueTarget ? ` · ${habit.valueTarget} ${habit.valueUnit || ''}` : ''}</p></div>
-                  <div className="row-actions">
-                    <button type="button" className="icon-btn" aria-label={`Move ${habit.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={18} /></button>
-                    <button type="button" className="icon-btn" aria-label={`Move ${habit.name} down`} disabled={i === habits.length - 1} onClick={() => move(i, 1)}><ArrowDown size={18} /></button>
-                    <button type="button" className="icon-btn" aria-label={`Edit ${habit.name}`} onClick={() => setEditingId(habit._id)}><Pencil size={18} /></button>
-                    <button type="button" className="icon-btn" aria-label={`Pause ${habit.name}`} title="Pause (keeps history)" onClick={() => archive(habit)}><Pause size={18} /></button>
-                  </div>
-                </>
-              )}
+      {view === 'habits' && (
+        <>
+          {adding && <section className="card"><h2>New habit</h2><HabitForm submitLabel="Add habit" onSubmit={add} onCancel={() => setAdding(false)} /></section>}
+          {habits.length === 0 && !adding && <p className="card empty-state">No habits yet. Start with one small thing.</p>}
+          <ul className="shelf">
+            {habits.map((habit, i) => {
+              const open = openId === habit._id;
+              return (
+                <li key={habit._id} className={`shelf-item ${hueOf(habit)}`}>
+                  <button type="button" className="shelf-head" aria-expanded={open} onClick={() => setOpenId(open ? null : habit._id)}>
+                    <Glyph habit={habit} />
+                    <span className="grow"><strong>{habit.name}</strong><span className="muted">{describeRule(habit.frequency)}{habit.tracksValue && habit.valueTarget ? ` · ${habit.valueTarget} ${habit.valueUnit || ''}` : ''}{habit.reminderEnabled ? ` · reminder at ${habit.reminderTime || '08:00'}` : ''}</span></span>
+                    <ChevronDown size={22} aria-hidden="true" />
+                  </button>
+                  {open && (
+                    <div className="shelf-body">
+                      <div className="shelf-actions">
+                        <button type="button" className="chip" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={18} />Move up</button>
+                        <button type="button" className="chip" disabled={i === habits.length - 1} onClick={() => move(i, 1)}><ArrowDown size={18} />Move down</button>
+                        <button type="button" className="chip" title="Pause (keeps history)" onClick={() => archive(habit)}><Pause size={18} />Pause</button>
+                      </div>
+                      <HabitForm habit={habit} submitLabel="Save" onSubmit={f => save(habit._id, f)} onCancel={() => setOpenId(null)} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {view === 'reminders' && <NotificationSettingsPanel />}
+      {view === 'paused' && (archivedHabits.length === 0 ? <p className="card empty-state">Nothing is paused. Pausing a habit keeps its history safe until you want it back.</p> : (
+        <ul className="shelf">
+          {archivedHabits.map(habit => (
+            <li key={habit._id} className="shelf-item">
+              <div className="shelf-head">
+                <Glyph habit={habit} />
+                <strong className="grow">{habit.name}</strong>
+                <button type="button" className="chip" aria-label={`Resume ${habit.name}`} onClick={() => setArchived(habit._id, false)}><Play size={18} />Resume</button>
+                <button type="button" className="icon-btn danger" aria-label={`Delete ${habit.name} permanently`} title="Delete permanently" onClick={() => remove(habit)}><Trash2 size={20} /></button>
+              </div>
             </li>
           ))}
         </ul>
-      </section>
-
-      {archivedHabits.length > 0 && (
-        <details className="card fold">
-          <summary>Paused<span className="badge">{archivedHabits.length}</span></summary>
-          <ul className="plain-list">
-            {archivedHabits.map(habit => (
-              <li key={habit._id} className="manage-row">
-                <span className="grow">{habit.name}</span>
-                <button type="button" className="icon-btn" aria-label={`Resume ${habit.name}`} title="Resume" onClick={() => setArchived(habit._id, false)}><Play size={18} /></button>
-                <button type="button" className="icon-btn danger" aria-label={`Delete ${habit.name} permanently`} title="Delete permanently" onClick={() => remove(habit)}><Trash2 size={18} /></button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <NotificationSettingsPanel />
+      ))}
     </div>
   );
 }
