@@ -154,7 +154,7 @@ html:has(.theme-enso) { scrollbar-color: #0c0b0a #f1e6d0; }
 .enso-count span { margin-top: 16px; }
 .enso-count b.tick { animation: stamp 0.42s var(--quick); }
 @keyframes stamp { from { transform: scale(1.25); opacity: 0; } }
-.enso-message { font: 700 1.3rem/1.2 var(--title); letter-spacing: -0.015em; text-wrap: balance; }
+.enso-message { font: 700 1.3rem/1.2 var(--title); letter-spacing: -0.015em; text-wrap: balance; min-height: 2.4em; align-content: end; }
 .theme-enso .today-page { padding-top: 40px; }
 .theme-enso .today-page > * { animation: none; }
 .theme-enso .week { gap: 14px; max-width: 520px; }
