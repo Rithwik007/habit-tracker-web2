@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import Flower from './Flower';
+import { setSound, useSound } from '../sound';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTheme, THEMES } from '../context/ThemeContext';
@@ -11,6 +13,7 @@ export default function ProfileModal({ onClose }) {
   const { user, profile, signOut, updateProfile, isAdmin, deleteAccount } = useAuth();
   const { addToast } = useToast();
   const { theme, setTheme } = useTheme();
+  const sound = useSound() ?? (theme === 'enso' ? 'on' : 'off');
   const dialog = useRef(null);
   const original = { name: profile?.display_name || user.displayName || '', photo: profile?.photoURL || user.photoURL || '' };
   const [name, setName] = useState(original.name);
@@ -62,9 +65,10 @@ export default function ProfileModal({ onClose }) {
         <label>Name<input className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
         <p className="muted small">Signed in as {user.email}</p>
         <fieldset>
-          <legend>Your sky</legend>
-          <div className="skies">{THEMES.map(t => <button key={t.id} type="button" className="sky-pick" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}><span style={{ background: t.sky, '--c-sun': t.sun, '--c-ground': t.ground }} /><span>{t.name}</span></button>)}</div>
+          <legend>Theme</legend>
+          <div className="looks">{THEMES.map(t => <button key={t.id} type="button" className={`look ${t.id}`} aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}><span aria-hidden="true">{[0, 1, 2].map(i => <i key={i}>{t.id === 'mastery' && <Flower value={1} />}</i>)}</span><strong>{t.name}</strong><span>{t.text}</span></button>)}</div>
         </fieldset>
+        <label className="check-label switch-row">Sounds<input type="checkbox" role="switch" checked={sound === 'on'} onChange={e => setSound(e.target.checked)} /></label>
         <button type="submit" className="add-btn" disabled={busy}>{busy ? 'One moment…' : 'Save'}</button>
         <div className="row spread">
           <button type="button" className="link-btn" onClick={signOut}>Sign out</button>

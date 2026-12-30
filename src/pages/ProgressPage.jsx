@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import Bar from '../components/Bar';
+import Ring from '../enso/Ring';
+import Flower from '../components/Flower';
+import { useTheme } from '../context/ThemeContext';
 import { hueOf } from '../habitLook';
 import { useData } from '../context/DataContext';
 import { addDays, averageValue, calculateStreak, habitStart, isMilestone, nextMilestone, perfectDays, prepare, profileOnDay, scoreDay } from '../../shared/habitLogic';
@@ -46,6 +49,8 @@ export default function ProgressPage() {
   const patterns = useMemo(() => findPatterns(habits, ctx), [habits, ctx]);
   const weekdays = useMemo(() => weekdayRates(habits, ctx), [habits, ctx]);
 
+  const { theme } = useTheme();
+  const meadow = theme === 'mastery';
   const [showAll, setShowAll] = useState(false);
   const { perfect, total, last30, byProfile, recentDays } = useMemo(() => {
     const prepared = prepare(allHabits, ctx.tz);
@@ -75,7 +80,7 @@ export default function ProgressPage() {
     <div className="page">
       <h1 className="page-title">Progress</h1>
       <div className="lead">
-        <p className="lead-sun"><b>{perfect}</b>perfect {perfect === 1 ? 'day' : 'days'} in a row</p>
+        <div className="lead-sun">{meadow && <Flower value={1} petals={10} />}{theme === 'enso' && <Ring value={perfect ? 1 : last30 ?? 0} delay={200} />}<b>{perfect}</b>perfect {perfect === 1 ? 'day' : 'days'} in a row</div>
         <section className="card lead-month">
           <div className="lead-figures">
             <p><b>{last30 === null ? '–' : percent(last30)}</b>done in the last 30 days</p>
@@ -93,13 +98,13 @@ export default function ProgressPage() {
             const next = nextMilestone(current, unit);
             return (
               <li key={habit._id} className={`streak ${hueOf(habit)}`}>
-                <div className="streak-ring">
+                {meadow ? <Flower value={current / next} petals={12}><b>{current}</b></Flower> : <div className="streak-ring">
                   <svg viewBox="0 0 98 98" aria-hidden="true"><circle cx="49" cy="49" r="43" /><circle cx="49" cy="49" r="43" pathLength="100" style={{ '--v': current / next, opacity: current ? 1 : 0 }} /></svg>
                   <b>{current}</b>{unit}{current === 1 ? '' : 's'}
-                </div>
+                </div>}
                 <div>
                   <h3>{habit.name}</h3>
-                  <p>{next - current} to go to {plural(next, unit)}</p>
+                  <p>{meadow && `${plural(current, unit)}, `}{next - current} to go to {plural(next, unit)}</p>
                   <p>{[longest > current && `Best ${plural(longest, unit)}`, freezes > 0 && plural(freezes, 'freeze'), average !== null && `Average ${average} ${habit.valueUnit || ''}`.trim()].filter(Boolean).join(' · ')}</p>
                   {earned(longest, unit).length > 0 && <ul className="medals" aria-label="Milestones reached">{earned(longest, unit).map(n => <li key={n}>{n}</li>)}</ul>}
                 </div>

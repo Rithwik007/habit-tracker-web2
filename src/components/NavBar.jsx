@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { CalendarDays, Ellipsis, Layers, NotebookPen, Shield, Sparkles, SquarePen, Sunrise, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import TodayMark from '../enso/TodayMark';
+import Lens from './Lens';
 import ProfileModal from './ProfileModal';
 
 // `MAIN` sits in the phone's dock; the rest opens from More. On a computer all are in the rail.
@@ -21,6 +24,7 @@ const EXTRA = [
 export default function NavBar() {
   const { user, profile, isAdmin } = useAuth();
   const { pathname } = useLocation();
+  const { theme } = useTheme();
   const [showProfile, setShowProfile] = useState(false);
   const [showMore, setShowMore] = useState(false);
   useEffect(() => {
@@ -37,13 +41,15 @@ export default function NavBar() {
   const at = Math.max(0, [...MAIN, ...extra].findIndex(l => l.to === pathname));
   const link = ({ to, icon: Icon, label }) => (
     <NavLink key={to} to={to} end className="dock-link" onClick={() => setShowMore(false)}>
-      <Icon size={23} aria-hidden="true" /><span>{label}</span>
+      {theme === 'enso' && to === '/' ? <TodayMark /> : <Icon size={23} aria-hidden="true" />}<span>{label}</span>
     </NavLink>
   );
 
   return (
     <>
       <nav className="dock" aria-label="Main">
+        {theme === 'mastery' && <Lens />}
+        {theme === 'enso' && <strong className="dock-brand">Habit<br />Mastery</strong>}
         <div className="dock-links">
           <i className="dock-sun" style={{ '--i': at, '--p': Math.min(at, 4) }} aria-hidden="true" />
           {MAIN.map(link)}

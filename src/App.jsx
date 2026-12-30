@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import Meadow from './meadow/Meadow';
+import { useTheme } from './context/ThemeContext';
 import NavBar from './components/NavBar';
 import SyncStatus from './components/SyncStatus';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -20,11 +22,13 @@ const signedIn = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
 
 export default function App() {
   const { pathname } = useLocation();
+  const { theme } = useTheme();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]); // braces matter: newer browsers return a promise here
   const isAuthPage = ['/login', '/register', '/setup'].includes(pathname);
 
   return (
     <div className="layout">
+      {theme === 'mastery' && <Meadow />}
       {!isAuthPage && <NavBar />}
       <main className={isAuthPage ? undefined : 'main-content'}>
         <SyncStatus />

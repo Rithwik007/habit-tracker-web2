@@ -68,7 +68,7 @@ export const userUpdate = z.object({
   onboardingCompleted: z.boolean(),
   timezone: z.string().refine(isValidTimeZone, 'unknown timezone')
 }).partial();
-export const themeUpdate = z.object({ theme: z.enum(['mastery', 'cyber', 'gold', 'toxic', 'oceanic']) });
+export const themeUpdate = z.object({ theme: z.enum(['mastery', 'cyber', 'gold', 'toxic', 'oceanic', 'enso']) });
 // The server POSTs to this URL, so only real browser push services are allowed.
 const PUSH_HOSTS = [/(^|\.)googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
 export const pushSubscription = z.object({

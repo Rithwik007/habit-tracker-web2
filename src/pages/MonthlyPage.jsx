@@ -6,6 +6,7 @@ import DayArch from '../components/DayArch';
 import Glyph from '../components/Glyph';
 import YearMap from '../components/YearMap';
 import { hueOf } from '../habitLook';
+import { useTheme } from '../context/ThemeContext';
 import useScrollTo from '../hooks/useScrollTo';
 import { calculateStreak, dayOfWeek, habitStart, indexCheckins, isExpected, prepare, profileOnDay, scoreDay } from '../../shared/habitLogic';
 
@@ -54,6 +55,7 @@ export default function MonthlyPage() {
   const [month, setMonth] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }));
   const [chosen, setChosen] = useState(today);
   const panel = useRef(null);
+  const { theme } = useTheme();
   const tapped = useRef(false);
   const [editing, setEditing] = useState(null); // { habit, day } while typing a number
   const [amount, setAmount] = useState('');
@@ -159,7 +161,7 @@ export default function MonthlyPage() {
               );
             })}
           </div>
-          <p className="muted small">The higher the sun, the more you did that day.</p>
+          <p className="muted small">{{ mastery: 'More petals mean more done that day.', enso: 'The further the circle, the more you did that day.' }[theme] || 'The higher the moon, the more you did that day.'}</p>
         </section>
         <section ref={panel} className="card day-panel">
           <div className="card-header">

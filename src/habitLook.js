@@ -22,10 +22,14 @@ export function symbolFor({ name = '', icon }) {
   return { text: icon && !/^\w+$/.test(icon) && icon !== '⭐' ? icon : (name.trim()[0] || '?').toUpperCase() };
 }
 
-/** One of eight colours that stays with the habit wherever it is shown. */
-export function hueOf(habit) {
+/** The eight habit colours, as in base.css; the meadow paints its flowers with them. */
+export const HUES = ['#ff8f73', '#ffd166', '#84e0ac', '#7ccdf4', '#c6adff', '#ffa3c7', '#d0e874', '#ffb56b'];
+
+/** A number that stays with the habit wherever it is shown. */
+export function seedOf(habit) {
   const id = String(habit._id || habit.id || habit.name || '');
   let sum = 7;
   for (const c of id) sum = (sum * 31 + c.charCodeAt(0)) >>> 0;
-  return `hue-${((sum ^ (sum >>> 9)) >>> 0) % 8}`;
+  return (sum ^ (sum >>> 9)) >>> 0;
 }
+export const hueOf = (habit) => `hue-${seedOf(habit) % 8}`;

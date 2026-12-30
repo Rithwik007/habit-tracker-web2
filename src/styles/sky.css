@@ -18,9 +18,6 @@
 .sky-land .mid { fill: color-mix(in oklab, var(--bg) 74%, var(--night-2)); }
 .sky-land .near, .sky-land .trees { fill: var(--bg); }
 .sky-land .rim { fill: none; stroke: var(--sun); stroke-width: 3; opacity: calc(var(--rise) * 0.75); transition: opacity 1.4s; }
-.theme-gold .sky-land .far { fill: #4f9d86; }
-.theme-gold .sky-land .mid { fill: #7fbf95; }
-.theme-gold .sky-land .trees { fill: #7fbf95; }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     .sky .sky-content, .sky .sky-stars { animation: sink linear both; animation-timeline: scroll(); animation-range: 0 460px; }
@@ -45,12 +42,10 @@
 .arch.perfect::before { width: 64%; box-shadow: 0 0 0 200px rgb(255 255 255 / 0%), 0 0 0 7px color-mix(in srgb, var(--sun) 35%, transparent); }
 .arch.blank { background: none; box-shadow: inset 0 0 0 2px var(--line); }
 .arch.blank::before, .arch.blank::after { display: none; }
-.theme-gold .arch::after { background: #7fbf95; }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; max-width: 560px; }
 .week li { display: grid; gap: 7px; text-align: center; font-weight: 600; color: var(--dim); }
 .week .today { color: var(--ink); font-weight: 800; }
 .week .today .arch { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--sun); }
-.theme-gold .week .today .arch { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
 
 @media (max-width: 800px) {
   .sky { --h: 412px; }

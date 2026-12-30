@@ -4,6 +4,8 @@ import { errorMessage, profileApi } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import Flower from '../components/Flower';
+import { useTheme } from '../context/ThemeContext';
 import HabitPicker from '../components/HabitPicker';
 
 function ProfileForm({ profile, onSave, onCancel }) {
@@ -43,6 +45,7 @@ function ProfileForm({ profile, onSave, onCancel }) {
 
 export default function ProfilesPage() {
   const { refreshProfile } = useAuth();
+  const meadow = useTheme().theme === 'mastery';
   const { profiles, activeProfile, allHabits, today, refreshProfiles, refreshHabits } = useData();
   const { addToast } = useToast();
   const [form, setForm] = useState(null); // null, 'new' or a profile
@@ -84,6 +87,7 @@ export default function ProfilesPage() {
           const active = p._id === activeProfile?._id;
           return (
             <li key={p._id} className={`phase${active ? ' active' : ''}`}>
+              {meadow && <Flower value={active ? 1 : 0} />}
               <h2>{p.name}</h2>
               <p className="state">{active ? 'Active now' : p.startDate > today ? 'Scheduled' : 'Resting'} · {habits.length} habit{habits.length === 1 ? '' : 's'}</p>
               {(p.startDate || p.endDate) && <p>{p.startDate || 'Any time'} to {p.endDate || 'no end date'}</p>}

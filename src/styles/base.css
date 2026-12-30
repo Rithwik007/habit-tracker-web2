@@ -1,14 +1,13 @@
 /*
- * Design idea: a day is a sunrise. Finishing habits lifts the sun, and every
- * habit is a colour that floods its tile when it is done.
- * A theme is a sky: night colours (nothing done), day colours (all done) and
- * the ground everything else stands on.
+ * Two themes. Moon is the base and lives in these files: a night sky whose moon
+ * rises as habits are done, and tiles that flood with colour. Meadow
+ * (body.theme-mastery) has its own layout and materials in meadow.css.
  */
 :root {
-  --bg: #0d2329; --card: #15323a; --card-2: #20444d; --line: rgb(255 255 255 / 11%);
-  --ink: #f4f8f4; --dim: #a9c4c3; --accent: #ff9270; --on-accent: #2c1008; --link: #ffb79f;
-  --sun: #ffc95c; --on-sun: #33210a;
-  --night-1: #0a2029; --night-2: #1c535b; --day-1: #146070; --day-2: #e97c59; --day-3: #ffd48a;
+  --bg: #0c1224; --card: #18213b; --card-2: #253153; --line: rgb(255 255 255 / 11%);
+  --ink: #f0f3fc; --dim: #a9b5d3; --accent: #93bbff; --on-accent: #0a1636; --link: #b4cfff;
+  --sun: #f6f1da; --on-sun: #33210a;
+  --night-1: #070b1a; --night-2: #1d2a57; --day-1: #1a2f70; --day-2: #5d80d2; --day-3: #d3e2ff;
   --good: #7fe0a8; --warn: #ffcf70; --bad: #ff9c94; --ice: #9adcf7;
   --tile-ink: #10211f;
   --title: 'Gabarito Variable', system-ui, sans-serif; --text: 'Figtree Variable', system-ui, sans-serif;
@@ -16,10 +15,6 @@
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1); --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: dark;
 }
-.theme-cyber { --bg: #26101f; --card: #3a1a2f; --card-2: #51263f; --ink: #fff4f6; --dim: #e0b0c4; --accent: #ff86a8; --on-accent: #33091a; --link: #ffb3c8; --sun: #ffb59c; --night-1: #1d0b22; --night-2: #5b204b; --day-1: #641f58; --day-2: #f56f86; --day-3: #ffcaa0; }
-.theme-gold { --bg: #f1f5ec; --card: #ffffff; --card-2: #dfe8dc; --line: rgb(16 40 32 / 14%); --ink: #13261f; --dim: #4b6057; --accent: #0b659b; --on-accent: #ffffff; --link: #0b5c8d; --sun: #ffd042; --night-1: #0e3554; --night-2: #2b7299; --day-1: #0f69a4; --day-2: #58b4e4; --day-3: #fff0b8; --good: #137a4b; --warn: #7f5600; --bad: #b3261e; --ice: #0f6a93; color-scheme: light; }
-.theme-toxic { --bg: #10241a; --card: #1a3627; --card-2: #274a37; --ink: #f2f9ef; --dim: #a9c9b4; --accent: #c8ea70; --on-accent: #18260a; --link: #d6f08f; --sun: #f7ee86; --night-1: #0a1e1b; --night-2: #1f5239; --day-1: #11504a; --day-2: #6cab66; --day-3: #f5ea94; }
-.theme-oceanic { --bg: #0c1224; --card: #18213b; --card-2: #253153; --ink: #f0f3fc; --dim: #a9b5d3; --accent: #93bbff; --on-accent: #0a1636; --link: #b4cfff; --sun: #f6f1da; --night-1: #070b1a; --night-2: #1d2a57; --day-1: #1a2f70; --day-2: #5d80d2; --day-3: #d3e2ff; }
 
 /* The eight habit colours. All carry dark text. */
 .hue-0 { --hue: #ff8f73; } .hue-1 { --hue: #ffd166; } .hue-2 { --hue: #84e0ac; } .hue-3 { --hue: #7ccdf4; }
@@ -33,7 +28,6 @@ button { cursor: pointer; background: none; border: 0; -webkit-tap-highlight-col
 button:disabled { cursor: not-allowed; opacity: 0.45; }
 a { color: var(--link); }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
-.theme-gold :focus-visible { outline-color: var(--accent); }
 h1, h2, h3, legend { font-family: var(--title); font-weight: 700; line-height: 1.12; text-wrap: balance; }
 h2 { font-size: 1.5rem; }
 h3 { font-size: 1.15rem; }
@@ -111,7 +105,6 @@ select.field { appearance: none; padding-right: 42px; background-image: linear-g
 .check-label input[role='switch']::after { width: 24px; height: 24px; margin: 0 4px; border: 0; border-radius: 50%; background: var(--dim); transform: none; transition: transform 0.3s var(--spring), background 0.2s; }
 .check-label input[role='switch']:checked { background: var(--sun); }
 .check-label input[role='switch']:checked::after { transform: translateX(22px); background: var(--on-sun); }
-.theme-gold .check-label input:checked { box-shadow: inset 0 0 0 2px var(--on-sun); }
 
 /* Folds */
 .fold { display: block; }
@@ -132,7 +125,6 @@ select.field { appearance: none; padding-right: 42px; background-image: linear-g
 
 /* Messages */
 .sync-status { position: fixed; z-index: 30; top: calc(12px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100vw - 28px); padding: 9px 18px; border-radius: 99px; background: var(--warn); color: #2b1d02; font-weight: 600; font-size: 0.9rem; box-shadow: 0 6px 20px rgb(0 0 0 / 30%); }
-.theme-gold .sync-status { color: #fff; }
 .sync-status svg { flex: none; }
 .sync-status.syncing { background: var(--card-2); color: var(--ink); animation: appear 0.3s 1.5s both; }
 .toast-container { position: fixed; right: 28px; bottom: 28px; z-index: 50; display: grid; gap: 10px; }
@@ -144,7 +136,7 @@ select.field { appearance: none; padding-right: 42px; background-image: linear-g
 
 /* Forms */
 .habit-form { display: grid; gap: 18px; width: 100%; }
-.habit-form label:not(.check-label), .auth-form label, .modal label:not(.photo-picker, .sky-pick) { display: grid; gap: 7px; font-weight: 600; font-size: 0.95rem; }
+.habit-form label:not(.check-label), .auth-form label, .modal label:not(.photo-picker, .check-label) { display: grid; gap: 7px; font-weight: 600; font-size: 0.95rem; }
 .habit-form .field, .auth-form .field, .modal .field { font-weight: 400; font-size: 1rem; width: 100%; }
 .habit-form .field.short { width: 100px; }
 .day-picker .chip { justify-content: center; width: 54px; padding: 0; }

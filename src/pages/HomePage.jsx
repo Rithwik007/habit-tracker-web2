@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import HabitCapsule from '../components/HabitCapsule';
+import HabitLine from '../components/HabitLine';
 import HabitTile from '../components/HabitTile';
+import Ring from '../enso/Ring';
+import { START } from '../enso/brush';
+import { play, warmUp } from '../sound';
 import Orb from '../components/Orb';
 import Sky from '../components/Sky';
 import Celebration from '../components/Celebration';
 import FreshStart from '../components/FreshStart';
 import WeekStrip from '../components/WeekStrip';
+import { useTheme } from '../context/ThemeContext';
+import { HUES, seedOf } from '../habitLook';
+import { setMeadow, useMeadow } from '../meadow/store';
 import useAi from '../hooks/useAi';
-import { addDays, calculateStreak, indexCheckins, isDue, isExpected, perfectDays, prepare, scoreDay } from '../../shared/habitLogic';
+import { addDays, calculateStreak, indexCheckins, isDue, isExpected, perfectDays, prepare, scoreDay, statusForValue } from '../../shared/habitLogic';
 import { forgottenYesterday, headline, needsFreshStart, rewardFor } from '../../shared/rewards';
 
 function greeting() {
@@ -42,6 +51,10 @@ export default function HomePage() {
   const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, setArchived, ctx, today } = useData();
   const { addToast } = useToast();
   const { connected } = useAi();
+  const { theme } = useTheme();
+  const meadow = theme === 'mastery';
+  const enso = theme === 'enso';
+  const { slot } = useMeadow();
   const lastChange = useRef(null);
   const [reward, setReward] = useState(null);
   const endReward = useCallback(() => setReward(null), []);
@@ -55,6 +68,23 @@ export default function HomePage() {
     const prepared = prepare(habits, ctx.tz);
     return { score: scoreDay(prepared, today, ctx), perfect: perfectDays(prepared, ctx) };
   }, [habits, today, ctx]);
+  // Every habit due today is a bud in the meadow; doing it opens the flower
+  useEffect(() => {
+    if (!meadow || habitsLoading) return;
+    setMeadow({
+      flowers: rows.map(({ habit, checkin }) => {
+        const status = checkin && (checkin.status || 'completed');
+        const open = status === 'completed' ? 1 : status === 'partial' && habit.valueTarget ? 0.75 * Math.min(1, checkin.value / habit.valueTarget) : 0;
+        return { id: habit._id, seed: seedOf(habit), color: HUES[seedOf(habit) % 8], open };
+      })
+    });
+  }, [meadow, habitsLoading, rows]);
+  useEffect(() => {
+    if (!meadow) return undefined;
+    setMeadow({ live: true });
+    return () => setMeadow({ live: false });
+  }, [meadow]);
+  useEffect(() => warmUp(), [theme]);
   const message = useMemo(() => headline(rows, score, ctx), [rows, score, ctx]);
   const [declined, setDeclined] = useState(() => readFlag(FRESH_KEY));
   const comingBack = useMemo(() => needsFreshStart(habits, ctx) && !(declined && declined > addDays(today, -7)), [habits, ctx, declined, today]);
@@ -76,11 +106,14 @@ export default function HomePage() {
     checkIn(habit, today, entry);
     const earned = rewardFor(habits, habit, entry, ctx);
     if (entry && entry.status !== 'skipped') navigator.vibrate?.(earned ? [15, 60, 30] : 10);
-    if (earned && firstTime(earned.id)) setReward(earned);
+    const fresh = earned && firstTime(earned.id);
+    if (fresh) setReward(earned);
+    const finishes = entry && entry.status !== 'skipped' && statusForValue(habit, entry.value ?? 1) === 'completed';
+    play(!entry ? 'undo' : entry.status === 'skipped' ? 'skip' : fresh && earned.kind === 'perfect' ? 'perfect' : 'done', finishes ? score?.completed ?? 0 : 0);
     // Checking off needs no message: the tile shows it, and a second tap undoes it
     if (entry?.status === 'skipped') addToast(`Skipped ${habit.name}`, 'success', { label: 'Undo', run: undo });
     else if (!entry && previous) addToast(`Cleared ${habit.name}`, 'success', { label: 'Undo', run: undo });
-  }, [checkIn, today, addToast, habits, ctx]);
+  }, [checkIn, today, addToast, habits, ctx, score]);
 
   // 1-9 check off, Z undoes
   useEffect(() => {
@@ -98,16 +131,40 @@ export default function HomePage() {
 
   const name = profile.display_name?.trim().split(/\s+/)[0] || user.email?.split('@')[0]; // first name: a long one pushes the text onto the hills
   const rate = score?.rate ?? 0;
+  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const says = comingBack ? 'Good to see you again.' : message;
+  const Habit = { mastery: HabitCapsule, enso: HabitLine }[theme] || HabitTile;
+  const dots = score?.total || 12; // the way still to go round the circle
+  const count = score && `${score.completed}/${score.total}`;
   return (
     <>
-      <Sky rise={habitsLoading ? 0 : score ? rate : 0.5}>
-        <p className="sky-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1>{greeting()}, {name}</h1>
-        {score && <p className="sky-count"><b key={score.completed} className="tick">{score.completed}</b>of {score.total} done</p>}
-        {score && <p className="sky-message" aria-live="polite">{comingBack ? 'Good to see you again.' : message}</p>}
-      </Sky>
+      {meadow ? slot && createPortal(
+        <>
+          <p className="field-date">{date}</p>
+          <h1 className="field-hello">{greeting()}, {name}</h1>
+          {score && <p className="field-count" style={{ '--len': count.length }}><span className="sr-only">{score.completed} of {score.total} done</span><span aria-hidden="true"><b key={score.completed} className="tick">{score.completed}</b>/{score.total}</span></p>}
+        </>, slot
+      ) : enso ? (
+        <header className="enso-hero">
+          <div><p className="enso-date">{date}</p><h1>{greeting()}, {name}</h1></div>
+          <div className="enso-dial">
+            <svg viewBox="0 0 100 100" aria-hidden="true">{Array.from({ length: dots }, (_, i) => i >= (score?.completed ?? 0) && <circle key={i} r="0.85" cx={50 + 41 * Math.cos(START + ((i + 0.65) / dots) * 2 * Math.PI)} cy={50 + 41 * Math.sin(START + ((i + 0.65) / dots) * 2 * Math.PI)} style={{ '--n': i }} />)}</svg>
+            <Ring value={habitsLoading ? 0 : rate} delay={150} />
+            {score && <p className="enso-count"><b key={score.completed} className="tick">{score.completed}</b><span>of {score.total}</span></p>}
+          </div>
+          {score && <p className="enso-message" aria-live="polite">{says}</p>}
+        </header>
+      ) : (
+        <Sky rise={habitsLoading ? 0 : score ? rate : 0.5}>
+          <p className="sky-date">{date}</p>
+          <h1>{greeting()}, {name}</h1>
+          {score && <p className="sky-count"><b key={score.completed} className="tick">{score.completed}</b>of {score.total} done</p>}
+          {score && <p className="sky-message" aria-live="polite">{says}</p>}
+        </Sky>
+      )}
 
       <div className="page today-page">
+        {meadow && score && <p className="field-message" aria-live="polite">{says}</p>}
         {habits.length > 0 && (
           <div className="today-week">
             <WeekStrip habits={habits} ctx={ctx} />
@@ -116,16 +173,16 @@ export default function HomePage() {
         )}
         {comingBack && !habitsLoading && <FreshStart habits={habits} onApply={startFresh} onDismiss={keepAll} />}
         {habitsLoading ? (
-          <ul className="tiles" aria-label="Loading habits">{[1, 2, 3, 4, 5, 6].map(i => <li key={i} className="skeleton-row" />)}</ul>
+          <ul className="tiles loading" aria-label="Loading habits">{[1, 2, 3, 4, 5, 6].map(i => <li key={i} className="skeleton-row" />)}</ul>
         ) : habitsFailed ? (
           <div className="card empty-state"><p>We could not load your habits.</p><button type="button" className="add-btn" onClick={refreshHabits}>Try again</button></div>
         ) : habits.length === 0 ? (
-          <div className="card empty-state"><h2>Your sky is clear</h2><p>Start with one small thing. The sun rises as you do it.</p><Link className="add-btn" to="/manage">Add a habit</Link></div>
+          <div className="card empty-state"><h2>Start with one small thing</h2><p>Add a habit and watch what happens when you do it.</p><Link className="add-btn" to="/manage">Add a habit</Link></div>
         ) : rows.length === 0 ? (
           <div className="card empty-state"><h2>Nothing scheduled today</h2><p>Enjoy the rest.</p></div>
         ) : (
-          <ul className="tiles">
-            {rows.map((row, i) => <HabitTile key={row.habit._id} {...row} index={i} shortcut={i < 9 ? i + 1 : null} onSet={set} />)}
+          <ul className={{ mastery: 'capsules', enso: 'lines' }[theme] || 'tiles'}>
+            {rows.map((row, i) => <Habit key={row.habit._id} {...row} index={i} shortcut={i < 9 ? i + 1 : null} onSet={set} />)}
           </ul>
         )}
 
@@ -140,7 +197,7 @@ export default function HomePage() {
           </details>
         )}
       </div>
-      {reward && <Celebration key={reward.id} reward={reward} onDone={endReward} />}
+      {reward && <Celebration key={reward.id} reward={reward} look={theme} onDone={endReward} />}
     </>
   );
 }

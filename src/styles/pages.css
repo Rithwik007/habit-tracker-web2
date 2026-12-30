@@ -47,12 +47,10 @@
 .year-month { flex: none; display: grid; gap: 8px; justify-items: center; align-content: start; font-weight: 600; font-size: 0.88rem; color: var(--dim); }
 .year-cells { display: grid; grid-template-rows: repeat(7, 13px); grid-auto-flow: column; grid-auto-columns: 13px; gap: 4px; }
 .year-cells i { border-radius: 50%; background: color-mix(in oklab, var(--year, var(--sun)) calc(var(--v) * 100%), var(--card-2)); }
-.theme-gold .year-cells { --year: #c76a00; }
 .year-cells i.none { opacity: 0.4; }
 .year-cells i.now { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
 .year-scale { display: flex; align-items: center; gap: 5px; }
 .year-scale i { width: 13px; height: 13px; border-radius: 50%; background: color-mix(in oklab, var(--sun) calc(var(--v) * 100%), var(--card-2)); }
-.theme-gold .year-scale i { background: color-mix(in oklab, #c76a00 calc(var(--v) * 100%), var(--card-2)); }
 
 /* Progress */
 .lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 24px; }
@@ -66,7 +64,6 @@
 .skyline { display: flex; align-items: flex-end; gap: 2px; height: 138px; border-bottom: 2px solid var(--line); }
 .skyline button { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; border-radius: 4px 4px 0 0; }
 .skyline i { display: block; width: 100%; max-width: 22px; margin: 0 auto; height: max(3px, calc(var(--v) * 100%)); border-radius: 4px 4px 0 0; background: var(--bar, var(--sun)); transform-origin: bottom; animation: grow 0.7s calc(var(--n) * 14ms) both var(--glide); }
-.theme-gold { --bar: #c76a00; }
 .skyline .nil i { background: var(--card-2); }
 .skyline button:is(:hover, :focus-visible, .on) i { background: var(--ink); }
 @keyframes grow { from { transform: scaleY(0); } }
@@ -78,7 +75,6 @@
 .streak-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .streak-ring circle { fill: none; stroke: var(--card-2); stroke-width: 9; }
 .streak-ring circle + circle { stroke: var(--hue); stroke-linecap: round; stroke-dasharray: calc(var(--v) * 100) 100; transition: stroke-dasharray 0.8s var(--glide); }
-.theme-gold .streak-ring circle + circle { stroke: color-mix(in oklab, var(--hue) 72%, #000); }
 .streak-ring b { font: 800 2.1rem/1 var(--title); color: var(--ink); }
 .streak > div:last-child { min-width: 0; display: grid; gap: 4px; }
 .streak h3 { overflow-wrap: anywhere; }
@@ -159,14 +155,27 @@
 .photo-picker { display: flex; align-items: center; gap: 18px; width: fit-content; cursor: pointer; color: var(--link); font-weight: 600; }
 .photo-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .photo-picker:focus-within { outline: 3px solid var(--sun); outline-offset: 5px; border-radius: 99px; }
-.skies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.sky-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; justify-items: center; align-content: start; font-weight: 600; font-size: 0.88rem; line-height: 1.15; text-align: center; }
-.sky-pick > span:first-child { position: relative; display: block; width: 100%; aspect-ratio: 0.72; overflow: hidden; border-radius: 99px 99px 18px 18px; transition: transform 0.3s var(--spring); }
-.sky-pick > span:first-child::before { content: ''; position: absolute; left: 25%; top: 40%; width: 50%; aspect-ratio: 1; border-radius: 50%; background: var(--c-sun); transition: top 0.5s var(--glide); }
-.sky-pick > span:first-child::after { content: ''; position: absolute; inset: auto 0 0; height: 32%; background: var(--c-ground); }
-.sky-pick:hover > span:first-child { transform: translateY(-3px); }
-.sky-pick[aria-pressed='true'] > span:first-child { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--ink); }
-.sky-pick[aria-pressed='true'] > span:first-child::before { top: 20%; }
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.look { display: grid; align-content: start; gap: 2px; text-align: left; font-size: 0.88rem; line-height: 1.3; color: var(--dim); border-radius: 24px; }
+.look > strong { margin-top: 8px; color: var(--ink); font: 700 1.1rem/1.2 var(--title); }
+.look > span:first-child { position: relative; display: block; height: 104px; overflow: hidden; border-radius: 24px; transition: transform 0.3s var(--spring); }
+.look:hover > span:first-child { transform: translateY(-3px); }
+.look[aria-pressed='true'] > span:first-child { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
+.look.enso > span:first-child { background: linear-gradient(#0c0b0a 62%, #f1e6d0 62%); }
+.look.enso i:nth-child(1) { left: calc(50% - 25px); top: 7px; width: 50px; height: 50px; border: 8px solid #d91e0a; border-bottom-color: transparent; rotate: 30deg; }
+.look.enso i:nth-child(2) { left: 14%; bottom: 13px; width: 62%; height: 14px; border-radius: 2px; background: #d91e0a; }
+/* petals here must not depend on the theme in use */
+.look .flower { --heart: #ffc22e; }
+.look i { position: absolute; display: block; border-radius: 50%; }
+.look.oceanic > span:first-child { background: linear-gradient(#070b1a, #2c3d7a); }
+.look.oceanic i:nth-child(1) { left: 50%; top: 34px; width: 56px; height: 56px; background: #f6f1da; box-shadow: 0 0 0 14px rgb(246 241 218 / 18%); }
+.look.oceanic i:nth-child(2) { left: -20%; bottom: -62px; width: 90%; height: 100px; background: #18213b; }
+.look.oceanic i:nth-child(3) { right: -30%; bottom: -70px; width: 110%; height: 100px; background: #0c1224; }
+.look.mastery > span:first-child { background: linear-gradient(#1660b4, #62b4ee 45%, #e2f3fa 66%, #5fae48 66.5%, #2f7f3a); }
+.look.mastery i { width: 34px; }
+.look.mastery i:nth-child(1) { --petal: #ff7f60; left: 12%; top: 48px; }
+.look.mastery i:nth-child(2) { --petal: #b394ff; left: 41%; top: 66px; scale: 0.8; }
+.look.mastery i:nth-child(3) { --petal: #ff85b3; right: 11%; top: 42px; scale: 1.2; }
 
 /* Signing in */
 .gate { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr); }
@@ -206,6 +215,4 @@
   .gate .sky h1 { font-size: 2.8rem; max-width: 100%; }
   .gate .sky-message { max-width: calc(100% - 172px); }
   .gate-form { align-content: start; padding: 18px 24px 40px; }
-  .skies { gap: 7px; }
-  .sky-pick { font-size: 0.82rem; }
 }
