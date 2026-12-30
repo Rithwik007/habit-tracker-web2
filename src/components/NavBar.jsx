@@ -59,7 +59,7 @@ export default function NavBar() {
           <div className={`dock-extras${showMore ? ' open' : ''}`}>
             {extra.map(link)}
             <button type="button" className="dock-link dock-me" onClick={() => { setShowMore(false); setShowProfile(true); }}>
-              <span className="avatar">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : name[0].toUpperCase()}</span>
+              <span className="avatar">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : [...name][0].toUpperCase()}</span>
               <span className="dock-name">{name}</span>
             </button>
           </div>

@@ -58,7 +58,7 @@ export default function ProfileModal({ onClose }) {
       <form onSubmit={save}>
         <div className="card-header"><h2>Your account</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={20} /></button></div>
         <label className="photo-picker">
-          <span className="avatar large">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : (name || user.email || 'U')[0].toUpperCase()}</span>
+          <span className="avatar large">{photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : [...(name || user.email || 'U')][0].toUpperCase()}</span>
           <span>Change photo</span>
           <input type="file" accept="image/*" onChange={pickPhoto} />
         </label>

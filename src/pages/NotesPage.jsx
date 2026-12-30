@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { errorMessage, noteApi, urls } from '../api';
+import { errorMessage, noteApi, readCache, urls, writeCache } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import useCachedData from '../hooks/useCachedData';
 
 const EMPTY = [];
+const DRAFTS = '/note-drafts'; // on this device only, and erased on sign-out
 const long = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function NotesPage() {
@@ -15,7 +16,8 @@ export default function NotesPage() {
   const { addToast } = useToast();
   const { data: notes, setData, reload, loading } = useCachedData(urls.notes(user.uid), () => noteApi.getAll(user.uid), EMPTY);
   const [date, setDate] = useState(today);
-  const [drafts, setDrafts] = useState({}); // unsaved text per day, kept when moving between days
+  const [drafts, setDrafts] = useState(() => readCache(DRAFTS) || {}); // unsaved text per day, kept until saved
+  useEffect(() => writeCache(DRAFTS, drafts), [drafts]);
 
   const saved = notes.find(n => n.date === date)?.content || '';
   const content = drafts[date] ?? saved;

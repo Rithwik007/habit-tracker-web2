@@ -56,12 +56,15 @@
 .lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 24px; }
 .lead-sun { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 300px; padding: 26px; border-radius: var(--r); background: linear-gradient(var(--day-1) 25%, var(--day-2) 70%, var(--day-3)); color: var(--tile-ink); font-weight: 700; font-size: 1.1rem; }
 .lead-sun::before { content: ''; position: absolute; z-index: -1; left: 72%; bottom: -24px; width: 230px; aspect-ratio: 1; border-radius: 50%; translate: -50% 0; background: var(--sun); box-shadow: 0 0 0 26px color-mix(in srgb, var(--sun) 32%, transparent), 0 0 0 58px color-mix(in srgb, var(--sun) 16%, transparent); }
+/* Moon: light words on a night sky, with the moon out of their way */
+.theme-oceanic .lead-sun { background: linear-gradient(#101d4c, #2a4596); color: var(--ink); }
+.theme-oceanic .lead-sun::before { left: 88%; top: -74px; bottom: auto; width: 170px; }
 .lead-sun b { font: 800 6.6rem/0.85 var(--title); letter-spacing: -0.05em; }
 .lead-month { align-content: space-between; }
 .lead-figures { display: flex; flex-wrap: wrap; gap: 10px 44px; }
 .lead-figures p { display: grid; color: var(--dim); font-weight: 600; }
 .lead-figures b { color: var(--ink); font: 800 3rem/1 var(--title); letter-spacing: -0.03em; }
-.skyline { display: flex; align-items: flex-end; gap: 2px; height: 138px; border-bottom: 2px solid var(--line); }
+.skyline { touch-action: pan-y; display: flex; align-items: flex-end; gap: 2px; height: 138px; border-bottom: 2px solid var(--line); }
 .skyline button { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; border-radius: 4px 4px 0 0; }
 .skyline i { display: block; width: 100%; max-width: 22px; margin: 0 auto; height: max(3px, calc(var(--v) * 100%)); border-radius: 4px 4px 0 0; background: var(--bar, var(--sun)); transform-origin: bottom; animation: grow 0.7s calc(var(--n) * 14ms) both var(--glide); }
 .skyline .nil i { background: var(--card-2); }

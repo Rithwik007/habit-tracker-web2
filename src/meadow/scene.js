@@ -200,19 +200,27 @@ void main() {
   color = vec4(mix(c, lit, cloud * 0.93), 1.0);
 }`;
 
+/** Hands the work to the graphics driver. Nothing may be asked about it until `built` says so, or the page freezes. */
 function compile(gl, vertex, fragment) {
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   const places = {};
   return { program, set(name, ...v) { places[name] ??= gl.getUniformLocation(program, name); gl[`uniform${v.length}f`](places[name], ...v); } };
+}
+
+/** Waits for programs to be ready without blocking, where the browser can tell. */
+async function built(gl, programs) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  for (const { program } of programs) {
+    while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise(r => setTimeout(r, 20));
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'The drawing program did not link');
+  }
 }
 
 /** A mesh, drawn once per instance. attributes: [size, isPerInstance, data] in location order. */
@@ -251,7 +259,7 @@ const hex = (c) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
  * back and front are canvases: the sky, and the grass with a clear background,
  * so the page can put words between them.
  */
-export function createMeadow(back, front, { onFail } = {}) {
+export async function createMeadow(back, front, { onFail } = {}) {
   const options = { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' };
   const gl = front.getContext('webgl2', options);
   const skyGl = back.getContext('webgl2', { ...options, antialias: false });
@@ -259,6 +267,7 @@ export function createMeadow(back, front, { onFail } = {}) {
 
   const programs = { blade: compile(gl, BLADE, PAINT), soil: compile(gl, SOIL, PAINT), petal: compile(gl, PETAL, PAINT), heart: compile(gl, HEART, HEART_PAINT), mote: compile(gl, MOTE, MOTE_PAINT) };
   const sky = compile(skyGl, SKY, SKY_PAINT);
+  await Promise.all([built(gl, Object.values(programs)), built(skyGl, [sky])]);
   const skyMesh = mesh(skyGl, [[2, false, new Float32Array([-1, -1, 3, -1, -1, 3])]]);
   gl.enable(gl.DEPTH_TEST);
 

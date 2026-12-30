@@ -11,6 +11,13 @@ const STATIC_ASSETS = [
   '/icon-512.png'
 ];
 
+// Each update brings new files; without a limit the old ones would pile up on the phone
+const MAX_FILES = 150;
+const trim = async (cache) => {
+  const files = (await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith('/assets/'));
+  await Promise.all(files.slice(0, Math.max(0, files.length - MAX_FILES)).map((r) => cache.delete(r)));
+};
+
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
@@ -87,9 +94,7 @@ self.addEventListener('fetch', (event) => {
           const isPage = (networkResponse.headers.get('content-type') || '').includes('text/html');
           if (networkResponse.status === 200 && networkResponse.type === 'basic' && !isPage) {
             const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone).then(() => trim(cache)));
           }
           return networkResponse;
         });

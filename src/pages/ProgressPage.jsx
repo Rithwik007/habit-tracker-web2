@@ -19,12 +19,17 @@ const short = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined,
 function Skyline({ days }) {
   const [at, setAt] = useState(null);
   const day = days[at];
+  /** The bars are thin, so a finger can land anywhere near one and slide along. */
+  const point = (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setAt(Math.max(0, Math.min(days.length - 1, Math.floor((e.clientX - box.left) / box.width * days.length))));
+  };
   return (
     <div className="stack">
-      <div className="skyline" onMouseLeave={() => setAt(null)}>
+      <div className="skyline" onPointerDown={point} onPointerMove={point} onPointerLeave={e => e.pointerType === 'mouse' && setAt(null)}>
         {days.map(({ day: d, score }, i) => (
           <button key={d} type="button" className={`${score?.rate ? '' : 'nil'}${i === at ? ' on' : ''}`} style={{ '--v': score?.rate ?? 0, '--n': i }} tabIndex={i === (at ?? days.length - 1) ? 0 : -1}
-            aria-label={`${short(d)}: ${score ? `${score.completed} of ${score.total} done` : 'nothing scheduled'}`} onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={() => setAt(i)}
+            aria-label={`${short(d)}: ${score ? `${score.completed} of ${score.total} done` : 'nothing scheduled'}`} onFocus={() => setAt(i)} onClick={() => setAt(i)}
             onKeyDown={e => { const next = { ArrowLeft: e.currentTarget.previousSibling, ArrowRight: e.currentTarget.nextSibling }[e.key]; next?.focus(); }}><i /></button>
         ))}
       </div>

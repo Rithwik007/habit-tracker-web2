@@ -59,7 +59,9 @@ export default function HomePage() {
   const { slot } = useMeadow();
   const lastChange = useRef(null);
   const [reward, setReward] = useState(null);
-  const [planShows, setPlanShows] = useState('today');
+  const [planTab, setPlanTab] = useState({ today, shows: 'today' });
+  const planShows = planTab.today === today ? planTab.shows : 'today'; // past midnight, what was tomorrow is today
+  const setPlanShows = useCallback((shows) => setPlanTab({ today, shows }), [today]);
   const planInput = useRef(null);
   const endReward = useCallback(() => setReward(null), []);
 
@@ -132,7 +134,7 @@ export default function HomePage() {
     planInput.current?.focus({ preventScroll: true });
     planInput.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     addToast('Write one thing for today and this ticks itself', 'success', { label: 'Just tick it', run: () => log(habit, entry) });
-  }, [hasPlan, log, addToast]);
+  }, [hasPlan, log, addToast, setPlanShows]);
 
   // 1-9 check off, Z undoes
   useEffect(() => {

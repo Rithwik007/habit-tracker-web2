@@ -20,16 +20,19 @@ const KEY = 'hm:theme';
 const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
 export function ThemeProvider({ children }) {
-  const { user, profile, patchProfile } = useAuth();
+  const { user, profile, loading, patchProfile } = useAuth();
   const [picked, setPicked] = useState(null);
   const theme = current((user && (picked || profile?.theme)) || remembered());
 
+  const known = Boolean(remembered() || profile || (!loading && !user)); // on a new device it is a guess until the account has loaded
+
   useEffect(() => {
+    if (!known) return;
     if (theme === 'enso') prepareBrushes();
     document.body.className = `theme-${theme}`;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES.find(t => t.id === theme).bar);
     try { localStorage.setItem(KEY, theme); } catch { /* chosen again after sign-in */ }
-  }, [theme]);
+  }, [theme, known]);
 
   const setTheme = async (next) => {
     setPicked(next);
@@ -41,7 +44,7 @@ export function ThemeProvider({ children }) {
     }
   };
 
-  return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, known, setTheme }}>{children}</ThemeContext.Provider>;
 }
 
 export const useTheme = () => useContext(ThemeContext);

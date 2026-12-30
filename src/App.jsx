@@ -7,28 +7,49 @@ import SyncStatus from './components/SyncStatus';
 import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
 
-const MonthlyPage = lazy(() => import('./pages/MonthlyPage'));
-const ProgressPage = lazy(() => import('./pages/ProgressPage'));
-const ManageHabitsPage = lazy(() => import('./pages/ManageHabitsPage'));
-const NotesPage = lazy(() => import('./pages/NotesPage'));
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/RegisterPage'));
-const SetupPage = lazy(() => import('./pages/SetupPage'));
-const AdminPage = lazy(() => import('./pages/AdminPage'));
-const CoachPage = lazy(() => import('./pages/CoachPage'));
-const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
+/** After an update the old files are gone: reload once to get the new ones, never in a loop. */
+async function fetchPage(load) {
+  try {
+    return await load();
+  } catch (err) {
+    const last = Number(sessionStorage.getItem('hm:reloaded')) || 0;
+    if (!navigator.onLine || Date.now() - last < 30_000) throw err;
+    sessionStorage.setItem('hm:reloaded', String(Date.now()));
+    window.location.reload();
+    return new Promise(() => {}); // keep showing "Loading" until then
+  }
+}
+const page = (load) => lazy(() => fetchPage(load));
+
+const pages = {
+  monthly: () => import('./pages/MonthlyPage'), progress: () => import('./pages/ProgressPage'), manage: () => import('./pages/ManageHabitsPage'),
+  notes: () => import('./pages/NotesPage'), coach: () => import('./pages/CoachPage'), profiles: () => import('./pages/ProfilesPage')
+};
+/** Fetched once the app is calm, so every page opens offline and after an update has replaced the files. */
+export const loadPages = () => Promise.allSettled(Object.values(pages).map(load => load()));
+
+const MonthlyPage = page(pages.monthly);
+const ProgressPage = page(pages.progress);
+const ManageHabitsPage = page(pages.manage);
+const NotesPage = page(pages.notes);
+const LoginPage = page(() => import('./pages/LoginPage'));
+const RegisterPage = page(() => import('./pages/RegisterPage'));
+const SetupPage = page(() => import('./pages/SetupPage'));
+const AdminPage = page(() => import('./pages/AdminPage'));
+const CoachPage = page(pages.coach);
+const ProfilesPage = page(pages.profiles);
 
 const signedIn = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
 
 export default function App() {
   const { pathname } = useLocation();
-  const { theme } = useTheme();
+  const { theme, known } = useTheme();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]); // braces matter: newer browsers return a promise here
   const isAuthPage = ['/login', '/register', '/setup'].includes(pathname);
 
   return (
     <div className="layout">
-      {theme === 'mastery' && <Meadow />}
+      {theme === 'mastery' && known && <Meadow />}
       {!isAuthPage && <NavBar />}
       <main className={isAuthPage ? undefined : 'main-content'}>
         <SyncStatus />

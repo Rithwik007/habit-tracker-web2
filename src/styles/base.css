@@ -132,6 +132,7 @@ select.field { appearance: none; padding-right: 42px; background-image: linear-g
 .toast > svg { flex: none; color: #137a4b; }
 .toast-error > svg { color: #b3261e; }
 .toast-action { flex: none; white-space: nowrap; margin-left: auto; min-height: 40px; padding: 6px 16px; border-radius: 99px; background: #14261f; color: #fff; font-weight: 700; }
+body:has(.gate-form) .toast-container { top: calc(14px + env(safe-area-inset-top)); bottom: auto; } /* below, they would cover the form's button */
 @keyframes pop-up { from { transform: translateY(40px) scale(0.9); opacity: 0; } }
 
 /* Forms */

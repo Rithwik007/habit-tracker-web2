@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import App from './App.jsx'
+import App, { loadPages } from './App.jsx'
 import '@fontsource-variable/gabarito'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/geologica'
@@ -24,20 +24,21 @@ import { NotificationProvider } from './context/NotificationContext.jsx'
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { error: null };
   }
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { error };
   }
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
   }
   render() {
-    if (this.state.hasError) {
+    if (this.state.error) {
+      const missing = /import|preload|module script/i.test(this.state.error.message); // a page's file could not be fetched
       return (
         <div className="page-error" role="alert">
-          <h1>Something went wrong</h1>
-          <p>Your check-ins are safe. Reloading usually fixes this.</p>
+          <h1>{missing ? 'This page could not load' : 'Something went wrong'}</h1>
+          <p>Your check-ins are safe. {missing ? 'Check your connection, then reload.' : 'Reloading usually fixes this.'}</p>
           <button type="button" className="add-btn" onClick={() => window.location.reload()}>Reload</button>
         </div>
       );
@@ -72,5 +73,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(err => {
       console.warn('SW registration failed:', err);
     });
+    navigator.serviceWorker.ready.then(() => setTimeout(loadPages, 3000)); // once it can keep them for offline
   });
 }

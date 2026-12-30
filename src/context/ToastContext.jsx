@@ -26,7 +26,7 @@ export function ToastProvider({ children }) {
       {children}
       <div className="toast-container" role="status" aria-live="polite">
         {toasts.map(t => (
-          <div key={t.id} className={`toast toast-${t.type}`}>
+          <div key={t.id} className={`toast toast-${t.type}`} onClick={() => dismiss(t.id)}>
             {t.type === 'error' ? <CircleAlert size={18} /> : <CircleCheck size={18} />}
             <span>{t.message}</span>
             {t.action && <button type="button" className="toast-action" onClick={() => { t.action.run(); dismiss(t.id); }}>{t.action.label}</button>}

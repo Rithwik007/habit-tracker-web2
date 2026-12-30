@@ -7,6 +7,8 @@ import { play } from '../sound';
 import { addDays } from '../../shared/habitLogic';
 import { isPlanHabit, leftovers, planChange } from '../../shared/dayPlan';
 
+const weekday = (day, weekday = 'long') => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday });
+
 const LET_GO = 'hm:let-go';
 const readLetGo = () => { try { return localStorage.getItem(LET_GO); } catch { return null; } };
 
@@ -66,8 +68,8 @@ export default function DayPlan({ showing, onShow, inputRef, onPlanned }) {
         <h2>Your plan</h2>
         {list.length > 0 && <p className="plan-count" aria-live="polite">{done === list.length ? 'All done' : `${done} of ${list.length}`}</p>}
         <div className="tabs" role="group" aria-label="Day">
-          <button type="button" aria-pressed={isToday} onClick={() => onShow('today')}>Today</button>
-          <button type="button" aria-pressed={!isToday} onClick={() => onShow('tomorrow')}>Tomorrow</button>
+          <button type="button" aria-pressed={isToday} onClick={() => onShow('today')}>Today<small>{weekday(today, 'short')}</small></button>
+          <button type="button" aria-pressed={!isToday} onClick={() => onShow('tomorrow')}>Tomorrow<small>{weekday(tomorrow, 'short')}</small></button>
         </div>
       </div>
 
@@ -86,10 +88,11 @@ export default function DayPlan({ showing, onShow, inputRef, onPlanned }) {
 
       <form className="todo-add" onSubmit={e => { e.preventDefault(); add(draft); }}>
         <input ref={inputRef} className="field" value={draft} maxLength={300} onChange={e => setDraft(e.target.value)} enterKeyHint="done" aria-label={`Add a to-do for ${showing}`}
-          placeholder={list.length ? 'Add another' : isToday ? 'What needs doing today?' : 'What needs doing tomorrow?'}
+          placeholder={list.length ? 'Add another' : isToday ? 'What needs doing today?' : `What needs doing on ${weekday(tomorrow)}?`}
           onPaste={e => { const text = e.clipboardData.getData('text'); if (/\S\s*\n\s*\S/.test(text)) { e.preventDefault(); add(`${draft}${text}`); } }} />
         <button type="submit" className="add-btn" aria-label="Add to-do" disabled={!draft.trim()}><ArrowUp size={20} /></button>
       </form>
+      {new Date().getHours() < 4 && <p className="muted small">It is past midnight, so today is already {weekday(today)}.</p>}
       {list.length === 0 && planHabit && <p className="muted small">{isToday ? `Write one thing and “${planHabit.name}” ticks itself.` : `Plan it tonight and “${planHabit.name}” is already done tomorrow.`}</p>}
     </section>
   );

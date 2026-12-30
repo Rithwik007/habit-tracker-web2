@@ -5,6 +5,21 @@ import { soundsLikePlanning } from '../../shared/dayPlan';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clamp = (v, min, max) => Math.max(min, Math.min(max, parseInt(v, 10) || min));
 
+/** Typing is left alone until the box is left: correcting every key made "14" impossible, as "1" is too small. */
+function Count({ value, min, max, onChange }) {
+  const [text, setText] = useState(null);
+  const type = (e) => {
+    setText(e.target.value);
+    const n = Number(e.target.value);
+    if (Number.isInteger(n) && n >= min && n <= max) onChange(n);
+  };
+  const leave = () => {
+    if (text !== null && text.trim() !== '') onChange(clamp(text, min, max));
+    setText(null);
+  };
+  return <input className="field short" type="number" min={min} max={max} required value={text ?? value} onChange={type} onBlur={leave} />;
+}
+
 /** Used for both adding and editing. */
 export default function HabitForm({ habit, isNew = !habit, submitLabel, onSubmit, onCancel }) {
   const [name, setName] = useState(habit?.name || '');
@@ -49,8 +64,8 @@ export default function HabitForm({ habit, isNew = !habit, submitLabel, onSubmit
             <option value="every_n_days">Every few days</option>
           </select>
         </label>
-        {rule.type === 'times_per_week' && <label>Times a week<input className="field short" type="number" min="1" max="7" value={rule.timesPerWeek} onChange={e => change({ timesPerWeek: clamp(e.target.value, 1, 7) })} /></label>}
-        {rule.type === 'every_n_days' && <label>Every … days<input className="field short" type="number" min="2" max="90" value={rule.everyNDays} onChange={e => change({ everyNDays: clamp(e.target.value, 2, 90) })} /></label>}
+        {rule.type === 'times_per_week' && <label>Times a week<Count min={1} max={7} value={rule.timesPerWeek} onChange={timesPerWeek => change({ timesPerWeek })} /></label>}
+        {rule.type === 'every_n_days' && <label>Every … days<Count min={2} max={90} value={rule.everyNDays} onChange={everyNDays => change({ everyNDays })} /></label>}
       </div>
       {rule.type === 'specific_days' && (
         <div className="day-picker" role="group" aria-label="Days">
