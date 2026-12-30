@@ -242,6 +242,7 @@ export const urls = {
   profiles: () => '/profiles',
   user: (u) => `/users/${u}`,
   notes: (u) => `/notes/${u}`,
+  tasks: () => '/tasks',
   ai: () => '/ai',
   aiReviews: () => '/ai/reviews'
 };
@@ -260,6 +261,13 @@ export const noteApi = {
   getAll: (u) => get(urls.notes(u)),
   save: (date, content) => change('post', '/notes', { date, content }, `note:${date}`),
   delete: (u, date) => change('delete', `/notes/${u}/${date}`, undefined, `note:${date}`)
+};
+
+export const taskApi = {
+  getAll: () => get(urls.tasks()),
+  /** Sends the whole to-do, so a newer change can replace an unsent one */
+  save: ({ _id, text, date, completed }) => change('put', `/tasks/${_id}`, { text, date, completed }, `task:${_id}`),
+  delete: (id) => change('delete', `/tasks/${id}`, undefined, `task:${id}`)
 };
 
 export const userApi = {

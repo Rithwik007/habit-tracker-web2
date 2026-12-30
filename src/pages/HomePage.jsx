@@ -14,6 +14,7 @@ import { play, warmUp } from '../sound';
 import Orb from '../components/Orb';
 import Sky from '../components/Sky';
 import Celebration from '../components/Celebration';
+import DayPlan from '../components/DayPlan';
 import FreshStart from '../components/FreshStart';
 import WeekStrip from '../components/WeekStrip';
 import { useTheme } from '../context/ThemeContext';
@@ -22,6 +23,7 @@ import { setMeadow, useMeadow } from '../meadow/store';
 import useAi from '../hooks/useAi';
 import { addDays, calculateStreak, indexCheckins, isDue, isExpected, perfectDays, prepare, scoreDay, statusForValue } from '../../shared/habitLogic';
 import { forgottenYesterday, headline, needsFreshStart, rewardFor } from '../../shared/rewards';
+import { isPlanHabit } from '../../shared/dayPlan';
 
 function greeting() {
   const hour = new Date().getHours();
@@ -48,7 +50,7 @@ function firstTime(id) {
 
 export default function HomePage() {
   const { user, profile } = useAuth();
-  const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, setArchived, ctx, today } = useData();
+  const { habits, habitsLoading, habitsFailed, refreshHabits, checkIn, setArchived, tasks, tasksReady, ctx, today } = useData();
   const { addToast } = useToast();
   const { connected } = useAi();
   const { theme } = useTheme();
@@ -57,6 +59,8 @@ export default function HomePage() {
   const { slot } = useMeadow();
   const lastChange = useRef(null);
   const [reward, setReward] = useState(null);
+  const [planShows, setPlanShows] = useState('today');
+  const planInput = useRef(null);
   const endReward = useCallback(() => setReward(null), []);
 
   const rows = useMemo(() => habits.flatMap(habit => {
@@ -99,21 +103,36 @@ export default function HomePage() {
     setDeclined(today);
   };
 
-  const set = useCallback((habit, entry) => {
-    const previous = indexCheckins(habit).get(today) || null;
-    const undo = () => { lastChange.current = null; checkIn(habit, today, previous); };
-    lastChange.current = undo;
-    checkIn(habit, today, entry);
+  /** The sound, the buzz and any reward for a change to one of today's habits. */
+  const answer = useCallback((habit, entry) => {
     const earned = rewardFor(habits, habit, entry, ctx);
     if (entry && entry.status !== 'skipped') navigator.vibrate?.(earned ? [15, 60, 30] : 10);
     const fresh = earned && firstTime(earned.id);
     if (fresh) setReward(earned);
     const finishes = entry && entry.status !== 'skipped' && statusForValue(habit, entry.value ?? 1) === 'completed';
     play(!entry ? 'undo' : entry.status === 'skipped' ? 'skip' : fresh && earned.kind === 'perfect' ? 'perfect' : 'done', finishes ? score?.completed ?? 0 : 0);
+  }, [habits, ctx, score]);
+  const planned = useCallback((habit) => answer(habit, { value: 1 }), [answer]);
+  const hasPlan = !tasksReady || tasks.some(t => t.date === today);
+
+  const log = useCallback((habit, entry) => {
+    const previous = indexCheckins(habit).get(today) || null;
+    const undo = () => { lastChange.current = null; checkIn(habit, today, previous); };
+    lastChange.current = undo;
+    checkIn(habit, today, entry);
+    answer(habit, entry);
     // Checking off needs no message: the tile shows it, and a second tap undoes it
     if (entry?.status === 'skipped') addToast(`Skipped ${habit.name}`, 'success', { label: 'Undo', run: undo });
     else if (!entry && previous) addToast(`Cleared ${habit.name}`, 'success', { label: 'Undo', run: undo });
-  }, [checkIn, today, addToast, habits, ctx, score]);
+  }, [checkIn, today, addToast, answer]);
+  /** "Plan your day" is ticked by its plan, so tapping it without one leads there. */
+  const set = useCallback((habit, entry) => {
+    if (hasPlan || !entry || entry.status === 'skipped' || !isPlanHabit(habit)) return log(habit, entry);
+    setPlanShows('today');
+    planInput.current?.focus({ preventScroll: true });
+    planInput.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    addToast('Write one thing for today and this ticks itself', 'success', { label: 'Just tick it', run: () => log(habit, entry) });
+  }, [hasPlan, log, addToast]);
 
   // 1-9 check off, Z undoes
   useEffect(() => {
@@ -172,6 +191,8 @@ export default function HomePage() {
           </div>
         )}
         {comingBack && !habitsLoading && <FreshStart habits={habits} onApply={startFresh} onDismiss={keepAll} />}
+        {tasksReady && !habitsLoading && <DayPlan showing={planShows} onShow={setPlanShows} inputRef={planInput} onPlanned={planned} />}
+        {tasksReady && rows.length > 0 && !habitsLoading && <h2 className="habits-title">Your habits</h2>}
         {habitsLoading ? (
           <ul className="tiles loading" aria-label="Loading habits">{[1, 2, 3, 4, 5, 6].map(i => <li key={i} className="skeleton-row" />)}</ul>
         ) : habitsFailed ? (

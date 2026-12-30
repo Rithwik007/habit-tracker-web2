@@ -10,14 +10,14 @@ const STARTERS = ['What should I focus on today?', 'Which habit is going best?',
 
 export default function Ask({ onUsed }) {
   const { user } = useAuth();
-  const { refreshHabits } = useData();
+  const { refresh } = useData();
   const runAction = useRunAction();
   const { messages, draft, problem, busy } = useCoachChat(user.uid);
   const end = useRef(null);
 
   useEffect(() => { if (messages.length || busy) end.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy]);
 
-  const send = (text) => say(text, () => Promise.all([refreshHabits(), onUsed()]));
+  const send = (text) => say(text, () => Promise.all([refresh(), onUsed()]));
   const undo = async (index, item) => {
     if (await runAction(messages[index].done[item].undo)) mark(index, 'done', item, { undone: true });
   };

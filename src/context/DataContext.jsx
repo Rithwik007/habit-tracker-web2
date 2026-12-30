@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { errorMessage, habitApi, newId, profileApi, urls } from '../api';
+import { errorMessage, habitApi, newId, profileApi, taskApi, urls } from '../api';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import useToday from '../hooks/useMidnightRefresh';
 import useCachedData from '../hooks/useCachedData';
 import { changeRule, endPause, localDay, statusForValue } from '../../shared/habitLogic';
+import { planChange } from '../../shared/dayPlan';
 
 const DataContext = createContext(null);
 const EMPTY = [];
@@ -22,19 +23,23 @@ function SignedInData({ uid, profile, children }) {
   const today = useToday();
   const habitData = useCachedData(urls.habits(uid), () => habitApi.getAll(uid), EMPTY);
   const profileData = useCachedData(urls.profiles(), () => profileApi.getAll(), EMPTY);
+  const taskData = useCachedData(urls.tasks(), () => taskApi.getAll(), EMPTY);
+  const { data: tasks, setData: setTasks, reload: refreshTasks } = taskData;
   const { data: allHabits, setData: setHabits, reload: refreshHabits } = habitData;
   const { data: profiles, reload: refreshProfiles } = profileData;
 
-  // Coming back to the app: pick up check-ins made on another device
+  const refresh = useCallback(() => Promise.all([refreshHabits(), refreshTasks()]), [refreshHabits, refreshTasks]);
+
+  // Coming back to the app: pick up changes made on another device
   const hiddenAt = useRef(null);
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') hiddenAt.current = Date.now();
-      else if (hiddenAt.current && Date.now() - hiddenAt.current > 60_000) refreshHabits();
+      else if (hiddenAt.current && Date.now() - hiddenAt.current > 60_000) refresh();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [refreshHabits]);
+  }, [refresh]);
 
   const ctx = useMemo(
     () => ({ today, tz: deviceTimezone, profileHistory: profile.profileHistory || EMPTY, profiles }),
@@ -103,11 +108,52 @@ function SignedInData({ uid, profile, children }) {
     };
   }, [apply, activeProfileId, today]);
 
+  const latestTasks = useRef(tasks);
+  useEffect(() => { latestTasks.current = tasks; }, [tasks]);
+  const taskActions = useMemo(() => {
+    // Shows the change at once, with what it does to "plan your day". The server makes the same change.
+    const applyTasks = async (next, follow, request) => {
+      latestTasks.current = next;
+      setTasks(() => next);
+      for (const [day, change] of follow) {
+        setHabits(list => list.map(h => {
+          const entry = String(h.profileId) === String(activeProfileId) ? planChange(h, day, today, change) : undefined;
+          return entry === undefined ? h : { ...h, completions: [...(h.completions || []).filter(c => c.date !== day), ...(entry ? [{ date: day, value: 1, status: 'completed' }] : [])] };
+        }));
+      }
+      try {
+        await request();
+        return true;
+      } catch (err) {
+        addToast(errorMessage(err, 'That could not be saved'), 'error');
+        refresh();
+        return false;
+      }
+    };
+    const removal = (next, day) => [day, { left: next.filter(t => t.date === day).length }];
+    return {
+      /** Adds a to-do or replaces it. Without an _id it is new. */
+      saveTask({ _id = newId(), text, date, completed = false }) {
+        const list = latestTasks.current;
+        const task = { _id, text, date, completed };
+        const before = list.find(t => t._id === _id);
+        const next = before && before.date === date ? list.map(t => (t._id === _id ? { ...t, ...task } : t)) : [...list.filter(t => t._id !== _id), task];
+        const follow = before?.date === date ? [] : [[date, { added: true }], ...(before ? [removal(next, before.date)] : [])];
+        return applyTasks(next, follow, () => taskApi.save(task));
+      },
+      deleteTask(id) {
+        const task = latestTasks.current.find(t => t._id === id);
+        const next = latestTasks.current.filter(t => t._id !== id);
+        return applyTasks(next, task ? [removal(next, task.date)] : [], () => taskApi.delete(id));
+      }
+    };
+  }, [setTasks, setHabits, activeProfileId, today, addToast, refresh]);
+
   const value = {
-    ...actions, ctx, today, allHabits, habits, archivedHabits, profiles,
+    ...actions, ...taskActions, tasks, tasksReady: !taskData.loading && !(taskData.failed && tasks.length === 0), ctx, today, allHabits, habits, archivedHabits, profiles,
     habitsLoading: habitData.loading, habitsFailed: habitData.failed && allHabits.length === 0,
     activeProfile: profiles.find(p => String(p._id) === String(activeProfileId)) || null,
-    refreshHabits, refreshProfiles
+    refresh, refreshHabits, refreshProfiles
   };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

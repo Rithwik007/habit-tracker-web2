@@ -91,6 +91,71 @@ describe('authorization', () => {
   });
 });
 
+describe('day plan', () => {
+  const id = (n) => n.toString(16).padStart(24, '0');
+  const put = (n, o = {}, uid = 'alice') => as(uid).put(`/tasks/${id(n)}`, { text: `Task ${n}`, date: here, ...o });
+  const here = localDay(Date.now(), 'America/New_York');
+  const next = addDays(here, 1);
+  const ticks = async (h) => (await stored('alice', h._id)).completions.map(c => c.date);
+
+  it('the first to-do ticks the planning habit, the last one leaving unticks it', async () => {
+    const h = await makeHabit('alice', { name: 'plan your day' });
+    const gym = await makeHabit('alice');
+    await put(1).expect(200);
+    await put(1).expect(200); // a resend
+    await put(2).expect(200);
+    expect(await ticks(h)).toEqual([here]);
+    expect(await ticks(gym)).toEqual([]);
+    expect((await as('alice').get('/tasks')).body).toMatchObject([{ text: 'Task 1', completed: false }, { text: 'Task 2' }]);
+    await as('alice').del(`/tasks/${id(1)}`).expect(200);
+    expect(await ticks(h)).toEqual([here]);
+    await put(2, { date: next }).expect(200); // moved to tomorrow: that plan counts for tomorrow
+    expect(await ticks(h)).toEqual([next]);
+    await as('alice').del(`/tasks/${id(2)}`).expect(200);
+    await as('alice').del(`/tasks/${id(2)}`).expect(200);
+    expect(await ticks(h)).toEqual([]);
+  });
+  it('unticking by hand is respected until something new is planned', async () => {
+    const h = await makeHabit('alice', { name: 'Planned my day' });
+    await put(1);
+    await as('alice').post(`/habits/${h._id}/toggle`, { date: here, completed: false });
+    await put(1, { completed: true });
+    expect(await ticks(h)).toEqual([]);
+    await put(2);
+    expect(await ticks(h)).toEqual([here]);
+  });
+  it('carrying leftovers on keeps the old day ticked, and next week is not planned by one to-do', async () => {
+    const h = await makeHabit('alice', { name: 'Daily planning' });
+    const yesterday = addDays(here, -1);
+    await put(1, { date: yesterday }); // written offline yesterday, sent today
+    await put(1, { date: here });
+    expect((await ticks(h)).sort()).toEqual([yesterday, here]);
+    await put(2, { date: addDays(here, 5) });
+    expect(await ticks(h)).toHaveLength(2);
+  });
+  it('the link follows the name unless switched by hand', async () => {
+    const off = await makeHabit('alice', { name: 'Plan my day', linkedToPlan: false });
+    const on = await makeHabit('alice', { name: 'Morning setup', linkedToPlan: true });
+    await put(1);
+    expect(await ticks(off)).toEqual([]);
+    expect(await ticks(on)).toEqual([here]);
+  });
+  it('is private and checked', async () => {
+    await put(1, { text: 'Mine' });
+    await put(1, { text: 'x' }, 'mallory').expect(404);
+    await as('mallory').del(`/tasks/${id(1)}`).expect(200);
+    expect((await as('mallory').get('/tasks')).body).toEqual([]);
+    expect((await as('alice').get('/tasks')).body).toMatchObject([{ text: 'Mine' }]);
+    await put(3, { text: '  ' }).expect(400);
+    await put(3, { date: '2026-02-31' }).expect(400);
+    await as('alice').put('/tasks/nope', { text: 'x', date: here }).expect(400);
+    await request(app).get('/api/tasks').expect(401);
+    await as('alice').del('/users/alice').expect(200);
+    await join('alice');
+    expect((await as('alice').get('/tasks')).body).toEqual([]);
+  });
+});
+
 describe('check-ins', () => {
   it('100 identical concurrent check-ins leave one record', async () => {
     const h = await makeHabit('alice');

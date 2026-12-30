@@ -443,6 +443,27 @@ describe.each([['anthropic', 'claude-opus-5-6'], ['openai', 'chat-new']])('assis
     expect(body.done).toHaveLength(1);
     expect(body.reply).toContain('could not finish');
   });
+  it('plans the day: to-dos are read only when asked for, and changes can be undone', async () => {
+    const plan = await make('amy', 'plan your day');
+    await as('bob').put(`/tasks/${'b'.repeat(24)}`, { text: 'BOBS SECRET', date: today }).expect(200);
+    script = [calls(['add_todos', { items: [{ text: 'Pay the fee', day: 'today' }, { text: 'Pack bag', day: 'tomorrow' }] }]), says('Added.')];
+    const { body } = await chat('fee today, pack tomorrow').expect(200);
+    expect(body.done.map(d => d.text)).toEqual(['Add “Pay the fee” to today', 'Add “Pack bag” to tomorrow']);
+    expect((await get(plan)).completions.map(c => c.date)).toEqual([today, addDays(today, 1)]);
+    const { task } = { task: (await as('amy').get('/tasks')).body[0] };
+    expect(body.done[0].undo).toEqual({ type: 'todo', task: null, was: { _id: task._id, text: 'Pay the fee', date: today, completed: false } });
+
+    seen = [];
+    script = [says('hi')];
+    await chat('hello').expect(200);
+    expect(JSON.stringify(seen)).not.toContain('Pay the fee');
+
+    script = [calls(['update_todos', { items: [{ ref: 't1', done: true, text: null, day: null }] }]), calls(['read_todos', { day: 'both' }]), calls(['update_todos', { items: [{ ref: 't1', done: true, text: null, day: null }] }]), says('Done.')];
+    const second = (await chat('fee is paid').expect(200)).body;
+    expect(second.done).toMatchObject([{ text: 'To-do “Pay the fee”: done', undo: { type: 'todo', task: { completed: false } } }]);
+    expect((await as('amy').get('/tasks')).body.map(t => t.completed)).toEqual([true, false]);
+    expect(JSON.stringify(seen)).not.toContain('BOBS SECRET');
+  });
   it('sends no notes', async () => {
     await make('amy', 'Gym');
     await as('amy').post('/notes', { date: today, content: 'PRIVATE DIARY' });

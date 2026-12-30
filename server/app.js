@@ -9,6 +9,7 @@ import { runNotifications } from './jobs/notifications.js';
 import habitRoutes from './routes/habits.js';
 import userRoutes from './routes/users.js';
 import noteRoutes from './routes/notes.js';
+import taskRoutes from './routes/tasks.js';
 import adminRoutes from './routes/admin.js';
 import aiRoutes, { aiRateLimit } from './routes/ai.js';
 import profileRoutes from './routes/profiles.js';
@@ -33,6 +34,7 @@ export function createApp({ verifyToken, runJob = runNotifications, requestsPerM
   app.use('/api/habits', signedIn, habitRoutes);
   app.use('/api/users', signedIn, userRoutes);
   app.use('/api/notes', signedIn, noteRoutes);
+  app.use('/api/tasks', signedIn, taskRoutes);
   app.use('/api/profiles', signedIn, profileRoutes);
   app.use('/api/admin', signedIn, adminRoutes);
   app.use('/api/ai', signedIn, aiRateLimit(aiRequestsPerMinute), aiRoutes);

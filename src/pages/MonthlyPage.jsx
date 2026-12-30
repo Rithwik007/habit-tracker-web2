@@ -50,7 +50,7 @@ function DayRow({ habit, state, detail, checkin, onSet }) {
 }
 
 export default function MonthlyPage() {
-  const { habits, allHabits, habitsLoading, profiles, checkIn, ctx, today } = useData();
+  const { tasks, habits, allHabits, habitsLoading, profiles, checkIn, ctx, today } = useData();
   const { addToast } = useToast();
   const [month, setMonth] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }));
   const [chosen, setChosen] = useState(today);
@@ -134,6 +134,7 @@ export default function MonthlyPage() {
   const chosenProfile = profileOnDay(chosen, ctx.profileHistory, profiles, today);
   const chosenRows = facts.map(f => ({ habit: f.habit, ...look(f, chosen, chosenProfile) })).sort((a, b) => (a.state === 'off') - (b.state === 'off'));
   const chosenScore = scoreDay(prepare(allHabits, ctx.tz), chosen, ctx);
+  const chosenTasks = tasks.filter(t => t.date === chosen);
   const isThisMonth = `${month.y}-${pad(month.m)}` === today.slice(0, 7);
 
   return (
@@ -170,6 +171,12 @@ export default function MonthlyPage() {
           </div>
           {habits.length === 0 && <p className="muted">Add a habit to start filling this in.</p>}
           <ul>{chosenRows.map(({ habit, ...row }) => <DayRow key={`${habit._id}${chosen}`} habit={habit} {...row} onSet={entry => set(habit, chosen, entry)} />)}</ul>
+          {chosenTasks.length > 0 && (
+            <div className="day-plan">
+              <h3>Plan<span className="badge">{chosenTasks.filter(t => t.completed).length} of {chosenTasks.length}</span></h3>
+              <ul>{chosenTasks.map(t => <li key={t._id} className={t.completed ? 'done' : ''}>{t.completed ? <Check size={16} strokeWidth={3} aria-label="Done" /> : <Minus size={16} aria-label="Not done" />}{t.text}</li>)}</ul>
+            </div>
+          )}
         </section>
       </div>
       <YearMap />

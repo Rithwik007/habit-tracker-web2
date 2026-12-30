@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isPlanHabit } from '../../shared/dayPlan';
 
 /** What a habit on Today can do, whichever way it is drawn. `checkin` is today's record, if any. */
 export default function useHabitCheck({ habit, checkin, onSet }) {
@@ -19,6 +20,7 @@ export default function useHabitCheck({ habit, checkin, onSet }) {
     step: target >= 4 ? Math.round(target / 4) : 1,
     measured: habit.tracksValue && status !== 'skipped',
     typed: draft ?? (status ? String(logged) : ''),
+    linked: isPlanHabit(habit), // ticked by writing the day's plan
     justDone: justDone && status === 'completed',
     settle: () => setJustDone(false),
     skip: () => onSet(habit, status === 'skipped' ? null : { status: 'skipped' }),

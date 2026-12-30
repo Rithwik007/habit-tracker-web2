@@ -26,7 +26,8 @@ const habitFields = {
   frequency,
   tracksValue: z.boolean(),
   valueUnit: z.string().trim().max(20),
-  valueTarget: z.number().finite().min(0).max(1e9).nullable()
+  valueTarget: z.number().finite().min(0).max(1e9).nullable(),
+  linkedToPlan: z.boolean()
 };
 
 const reminderFields = {
@@ -45,6 +46,9 @@ export const checkin = z.object({
   status: z.enum(['completed', 'skipped', 'partial']).optional(),
   value: z.number().finite().min(0).max(1e9).nullish()
 });
+
+export const taskId = objectId;
+export const taskSave = z.object({ text: z.string().trim().min(1, 'is required').max(300), date: day, completed: z.boolean().default(false) });
 
 export const noteSave = z.object({ date: day, content: z.string().max(20_000) });
 

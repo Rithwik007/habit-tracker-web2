@@ -131,7 +131,7 @@ select.field { appearance: none; padding-right: 42px; background-image: linear-g
 .toast { display: flex; align-items: center; gap: 12px; max-width: min(92vw, 440px); padding: 12px 14px 12px 18px; border-radius: 22px; background: #fbfdf8; color: #14261f; font-weight: 600; box-shadow: 0 12px 34px rgb(0 0 0 / 38%); animation: pop-up 0.4s var(--spring); }
 .toast > svg { flex: none; color: #137a4b; }
 .toast-error > svg { color: #b3261e; }
-.toast-action { margin-left: auto; min-height: 40px; padding: 6px 16px; border-radius: 99px; background: #14261f; color: #fff; font-weight: 700; }
+.toast-action { flex: none; white-space: nowrap; margin-left: auto; min-height: 40px; padding: 6px 16px; border-radius: 99px; background: #14261f; color: #fff; font-weight: 700; }
 @keyframes pop-up { from { transform: translateY(40px) scale(0.9); opacity: 0; } }
 
 /* Forms */

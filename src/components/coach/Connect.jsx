@@ -48,7 +48,7 @@ export default function Connect({ providers, onConnected, onCancel }) {
             </label>
             <datalist id="ai-models">{models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>
             <p className="muted small">Smaller models cost less. Recent models that support tools work best. You can change it later.</p>
-            <label className="check-label consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>I agree to send my habit names, schedules, check-in history and what I type to {chosen?.name}. A review of my week is written each Sunday; I can turn that off.</span></label>
+            <label className="check-label consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>I agree to send my habit names, schedules, check-in history and what I type to {chosen?.name}. My to-dos are sent only when I ask the coach about them. A review of my week is written each Sunday; I can turn that off.</span></label>
           </>
         )}
         <p className="muted small with-icon"><ShieldCheck size={16} aria-hidden="true" />Your key is stored encrypted and never shown again. Your notes, name and email are never sent.</p>

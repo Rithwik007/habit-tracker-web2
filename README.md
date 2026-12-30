@@ -53,6 +53,8 @@ tests/     Logic, API, reminder job, data migration and outbox
 
 **Editing a schedule does not rewrite history.** A habit keeps its past rules with the date each took effect. A Mon/Wed/Fri streak survives switching to daily.
 
+**To-dos belong to a day, and never count towards scores.** Writing the first one ticks the habit of planning the day (`shared/dayPlan.js`, used by both the server and the app).
+
 **Check-ins are idempotent.** The client sends the state it wants, not "toggle". The server replaces that day in one atomic update, so retries and simultaneous requests cannot create duplicates.
 
 **The outbox never drops a change.** Each write is stored on the device and removed only once the server has answered. A newer write for the same habit and day replaces an unsent older one.

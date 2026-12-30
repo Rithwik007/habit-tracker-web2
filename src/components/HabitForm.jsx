@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { normalizeRule } from '../../shared/habitLogic';
+import { soundsLikePlanning } from '../../shared/dayPlan';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clamp = (v, min, max) => Math.max(min, Math.min(max, parseInt(v, 10) || min));
@@ -14,6 +15,7 @@ export default function HabitForm({ habit, isNew = !habit, submitLabel, onSubmit
   const [tracksValue, setTracksValue] = useState(habit?.tracksValue || false);
   const [unit, setUnit] = useState(habit?.valueUnit || '');
   const [target, setTarget] = useState(habit?.valueTarget?.toString() ?? '');
+  const [linked, setLinked] = useState(habit?.linkedToPlan); // undefined = follow the name
   const change = (part) => setRule(r => ({ ...r, ...part }));
   const noDays = rule.type === 'specific_days' && rule.days.length === 0;
 
@@ -28,6 +30,7 @@ export default function HabitForm({ habit, isNew = !habit, submitLabel, onSubmit
         timesPerWeek: rule.type === 'times_per_week' ? rule.timesPerWeek : 1,
         everyNDays: rule.type === 'every_n_days' ? rule.everyNDays : 2
       },
+      ...(linked === undefined || linked === null ? {} : { linkedToPlan: linked }),
       tracksValue,
       valueUnit: tracksValue ? unit.trim() : '',
       valueTarget: tracksValue && target.trim() !== '' ? Number(target) : null
@@ -62,6 +65,7 @@ export default function HabitForm({ habit, isNew = !habit, submitLabel, onSubmit
           <label>Unit<input className="field" value={unit} maxLength={20} onChange={e => setUnit(e.target.value)} placeholder="ml" /></label>
         </div>
       )}
+      {!tracksValue && <label className="check-label"><input type="checkbox" checked={linked ?? soundsLikePlanning(name)} onChange={e => setLinked(e.target.checked)} />Tick this when I write my day plan</label>}
       {!isNew && <p className="muted small">Schedule changes apply from today. Your past streak is kept.</p>}
       <div className="row">
         <button type="submit" className="add-btn" disabled={!name.trim() || noDays}>{submitLabel}</button>

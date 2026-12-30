@@ -22,6 +22,7 @@ const HabitSchema = new mongoose.Schema({
   tracksValue: { type: Boolean, default: false },
   valueUnit: { type: String, default: '' },
   valueTarget: { type: Number, default: null },
+  linkedToPlan: { type: Boolean }, // ticked by writing the day's plan; unset = decided by its name
 
   // One entry per day. Only services/checkins.js writes this, atomically.
   completions: [{
