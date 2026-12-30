@@ -39,7 +39,9 @@
 /* A day seen through an arched window; its sun stands as high as the day went */
 .arch { --rate: 0; position: relative; display: block; width: 100%; aspect-ratio: 0.8; overflow: hidden; border-radius: 99px 99px 16px 16px; background: linear-gradient(var(--day-1) 15%, color-mix(in oklab, var(--day-2) calc(var(--rate) * 115%), var(--day-1)) 75%); }
 .arch::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 56%; aspect-ratio: 1; border-radius: 50%; background: var(--sun); transform: translate(-50%, calc(94% - var(--rate) * 172%)); transition: transform 0.9s var(--glide); }
-.arch::after { content: ''; position: absolute; inset: auto 0 0; height: 22%; border-radius: 60% 40% 0 0 / 45% 25% 0 0; background: color-mix(in oklab, var(--bg) 45%, var(--night-2)); }
+.arch::after { content: ''; position: absolute; inset: auto 0 0; height: 22%; border-radius: 60% 40% 0 0 / 45% 25% 0 0; background: color-mix(in oklab, var(--night-2) 82%, var(--ink)); }
+/* Nothing done yet: a clear night, waiting */
+.arch.night { background: radial-gradient(circle at 30% 34%, #fff 0 1.2px, transparent 1.7px), radial-gradient(circle at 64% 22%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 74% 52%, #fff 0 1px, transparent 1.5px), radial-gradient(circle at 44% 58%, #fff 0 0.9px, transparent 1.4px), linear-gradient(var(--night-1), var(--night-2)); }
 .arch.perfect::before { width: 64%; box-shadow: 0 0 0 200px rgb(255 255 255 / 0%), 0 0 0 7px color-mix(in srgb, var(--sun) 35%, transparent); }
 .arch.blank { background: none; box-shadow: inset 0 0 0 2px var(--line); }
 .arch.blank::before, .arch.blank::after { display: none; }

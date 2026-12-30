@@ -96,7 +96,7 @@ export default function HomePage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [rows, set]);
 
-  const name = profile.display_name || user.email?.split('@')[0];
+  const name = profile.display_name?.trim().split(/\s+/)[0] || user.email?.split('@')[0]; // first name: a long one pushes the text onto the hills
   const rate = score?.rate ?? 0;
   return (
     <>
